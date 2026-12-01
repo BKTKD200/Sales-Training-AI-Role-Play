@@ -10,3 +10,17 @@ export const initialAccounts = [
   {username:'ShannonFrick',legacyUsername:'shannon',email:'shannon@themaxchallenge.com',role:'trainer',center:'Fairless Hills',employeeName:'Shannon'},
   {username:'PaulAllegro',legacyUsername:'paul',email:'paul@themaxchallenge.com',role:'trainer',center:'Hillsboro',employeeName:'Paul'},
 ];
+
+// Approved December rollout. Passwords are generated on the server, never in source.
+export const rolloutAccounts = [
+  {username:'AmandaWalsh',role:'manager',center:'Woodbridge',employeeName:'Amanda Walsh',allowedCenters:['Woodbridge']},
+  {username:'TinaArmenti',role:'trainer',center:'Woodbridge',employeeName:'Tina Armenti'},
+  {username:'ChrisPomo',role:'manager',center:'Bay Ridge',employeeName:'Chris Pomo',allowedCenters:['Bay Ridge']},
+  {username:'DaniellePomo',role:'manager',center:'Bay Ridge',employeeName:'Danielle Pomo',allowedCenters:['Bay Ridge']},
+  {username:'ShubhraPareek',role:'manager',center:'Lawrenceville/Pennington',employeeName:'Shubhra Pareek',allowedCenters:['Lawrenceville/Pennington']},
+  {username:'DavidKoury',role:'manager',center:'Pine Brook',employeeName:'David Koury',allowedCenters:['Pine Brook']},
+  {username:'TamikoHongo',role:'manager',center:'Eden Prairie',employeeName:'Tamiko Hongo',allowedCenters:['Eden Prairie']},
+  {username:'KrystalPaige',role:'trainer',center:'Eden Prairie',employeeName:'Krystal Paige'},
+  {username:'SharlynWaterman',role:'manager',center:'Dubuque',employeeName:'Sharlyn Waterman',allowedCenters:['Dubuque']},
+  {username:'RachelBaggot',role:'trainer',center:'Dubuque',employeeName:'Rachel Baggot'},
+];
