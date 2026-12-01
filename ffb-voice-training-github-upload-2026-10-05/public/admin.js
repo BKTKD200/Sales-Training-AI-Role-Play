@@ -16,7 +16,7 @@ refresh().catch(error=>{status.textContent=error.message;});
 $('provision-button').addEventListener('click',async event=>{
  if(!confirm('Create missing accounts from the approved roster? Save the temporary passwords privately when they appear.'))return;
  const button=event.currentTarget;button.disabled=true;status.textContent='Creating team accounts…';
- try{const result=await api('/api/admin/provision-roster',{});
+ try{const result=await api('/api/admin/provision-rollout',{});
  $('provision-result').innerHTML=result.credentials.map(account=>'<p><strong>'+escape(account.username)+'</strong> — '+escape(account.role)+' · Temporary password: <code>'+escape(account.password)+'</code></p>').join('');
  await refresh();status.textContent='Created '+result.credentials.length+' accounts. '+(result.renamed?.length?'Renamed without changing passwords: '+result.renamed.map(item=>item.from+' → '+item.to).join(', ')+'. ':'')+'Skipped existing usernames: '+result.skipped.join(', ')+(result.failed.length?'. Could not create: '+result.failed.join(', '):'')+'. Temporary passwords are shown once; save them privately.';
  }catch(error){status.textContent=error.message;}finally{button.disabled=false;}
