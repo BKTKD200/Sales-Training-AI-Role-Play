@@ -6,6 +6,12 @@ export const centers = [
   "Fairless Hills",
   "Hillsboro",
   "HQ",
+  "Bay Ridge",
+  "Lawrenceville/Pennington",
+  "Pine Brook",
+  "Woodbridge",
+  "Eden Prairie",
+  "Dubuque",
 ];
 
 export const employeesByCenter = {
@@ -16,6 +22,12 @@ export const employeesByCenter = {
   "Fairless Hills": ["Shannon"],
   Hillsboro: ["Paul"],
   HQ: ["Hayley", "Tony"],
+  "Bay Ridge": [],
+  "Lawrenceville/Pennington": [],
+  "Pine Brook": [],
+  Woodbridge: [],
+  "Eden Prairie": [],
+  Dubuque: [],
 };
 
 export const brandByCenter = {
@@ -26,12 +38,19 @@ export const brandByCenter = {
   "Fairless Hills": "MAX",
   Hillsboro: "MAX",
   HQ: "MAX",
+  "Bay Ridge": "MAX",
+  "Lawrenceville/Pennington": "MAX",
+  "Pine Brook": "MAX",
+  Woodbridge: "MAX",
+  "Eden Prairie": "FXB",
+  Dubuque: "FXB",
 };
 
 export const brands = {
   MAX: {
     displayName: "MAX",
     editableFacts: [
+      "Refer to the brand as MAX. Its full name is MAX Fitness & Wellness. Use only the current brand name.",
       "Use only facts configured here or facts the employee supplies during the role-play.",
       "Do not invent prices, schedules, policies, trial terms, fees, nutrition details, or offers.",
     ],
@@ -39,6 +58,7 @@ export const brands = {
   FXB: {
     displayName: "FXB",
     editableFacts: [
+      "Refer to the brand as FXB. Its full name is Farrell's eXtreme Bodyshaping.",
       "Use only facts configured here or facts the employee supplies during the role-play.",
       "Do not invent prices, schedules, policies, trial terms, fees, nutrition details, or offers.",
     ],
