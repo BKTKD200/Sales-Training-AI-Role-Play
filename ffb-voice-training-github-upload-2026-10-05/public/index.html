@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>FFB Voice Role-Play Training</title>
-    <link rel="stylesheet" href="/styles.css?v=20261006-v35" />
+    <link rel="stylesheet" href="/styles.css?v=20261201-v38" />
   <link rel="icon" type="image/png" href="/favicon.png?v=20261006"></head>
   <body>
     <main class="app">
@@ -13,7 +13,6 @@
           <div class="sidebar-brand"><img class="brand-logo" src="/brand-logo-dark.png" alt="Fit Franchise Brands"></div><p class="eyebrow">FFB Voice Role-Play Training</p>
           <div class="title-row">
             <h1 id="setup-title">Practice the information call</h1>
-            <span class="beta-badge">Beta</span>
           </div>
         </div>
 
@@ -26,6 +25,21 @@
           <button type="submit">Sign out</button>
         </form>
         <p id="signed-in-user" hidden></p>
+        <section id="verification-banner" class="key-setup" hidden aria-label="Verification mode">
+          <strong>Verification mode — nothing saved</strong>
+          <p>Voice tests and evaluation previews do not count toward practice history, scores, appointments, or targets. Account changes are disabled.</p>
+          <button id="exit-verification" type="button">Return to my admin account</button>
+        </section>
+        <details id="verification-tools" hidden>
+          <summary>Verify access and voice</summary>
+          <p>Preview an access level without creating an account. Test practices are never saved.</p>
+          <label>Preview brand<select id="verification-brand"><option>MAX</option><option>FXB</option></select></label>
+          <label>Preview center<select id="verification-center"></select></label>
+          <label>Preview staff<select id="verification-staff"></select></label>
+          <label>Preview access<select id="verification-role"><option value="trainer">Trainer — personal history</option><option value="manager">Manager — selected center</option><option value="admin">Admin — all brands and centers</option></select></label>
+          <button id="start-verification" type="button">Open verification preview</button>
+          <p id="verification-status" role="status"></p>
+        </details>
         <nav class="account-actions" aria-label="Account settings"><a id="account-link" href="/account" hidden>Change password</a><a id="admin-link" href="/admin" hidden>Manage accounts and backups</a></nav>
 
         <form id="setup-form" class="form app-view active">
@@ -34,6 +48,10 @@
             <p>The administrator needs to finish server setup before practice can begin.</p>
           </div>
 
+          <label>
+            Brand
+            <select id="brand" name="brand" required></select>
+          </label>
           <label>
             Center
             <select id="center" name="center" required></select>
@@ -70,17 +88,21 @@
 
         <form id="dashboard-filters" class="form app-view">
           <fieldset>
+            <legend>Brand</legend>
+            <select id="dashboard-brands" aria-label="Dashboard brand"></select>
+          </fieldset>
+          <fieldset>
             <legend>Center</legend>
             <select id="dashboard-centers" aria-label="Dashboard center"></select>
           </fieldset>
 
           <fieldset>
-            <legend>Employee</legend>
+            <legend>Staff</legend>
             <select id="dashboard-employees" aria-label="Dashboard employee"></select>
           </fieldset>
 
           <fieldset>
-            <legend>Time frame 1</legend>
+            <legend>Time frame 1 (Eastern)</legend>
             <div class="date-grid">
               <label>
                 Start
@@ -94,7 +116,7 @@
           </fieldset>
 
           <fieldset>
-            <legend>Time frame 2</legend>
+            <legend>Time frame 2 (Eastern)</legend>
             <div class="date-grid">
               <label>
                 Start
@@ -335,6 +357,6 @@
       </section>
     </div>
 
-    <script type="module" src="/app.js?v=20261123-v37"></script>
+    <script type="module" src="/app.js?v=20261201-v38"></script>
   </body>
 </html>
