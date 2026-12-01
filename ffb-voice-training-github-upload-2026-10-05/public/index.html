@@ -39,6 +39,12 @@
           <label>Preview access<select id="verification-role"><option value="trainer">Trainer — personal history</option><option value="manager">Manager — selected center</option><option value="admin">Admin — all brands and centers</option></select></label>
           <button id="start-verification" type="button">Open verification preview</button>
           <p id="verification-status" role="status"></p>
+          <hr>
+          <h2>Validate an actual account</h2>
+          <p>Sign in with the selected account's credentials to test its full workflow. Validation records are saved separately and excluded from normal practice metrics.</p>
+          <label>Account to validate<select id="validation-account"></select></label>
+          <button id="start-account-validation" type="button">Sign out and validate selected account</button>
+          <p id="validation-status" role="status"></p>
         </details>
         <nav class="account-actions" aria-label="Account settings"><a id="account-link" href="/account" hidden>Change password</a><a id="admin-link" href="/admin" hidden>Manage accounts and backups</a></nav>
 
@@ -357,6 +363,6 @@
       </section>
     </div>
 
-    <script type="module" src="/app.js?v=20261201-v39"></script>
+    <script type="module" src="/app.js?v=20261201-v42"></script>
   </body>
 </html>

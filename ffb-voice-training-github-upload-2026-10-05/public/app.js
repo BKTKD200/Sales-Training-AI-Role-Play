@@ -98,8 +98,8 @@ async function boot() {
   state.user = auth.user;
   if(auth.user?.mustChangePassword){window.location.replace('/account');return;}
   const accountLink=document.querySelector('#account-link');
-  accountLink.hidden=auth.mode!=='accounts'||state.config.verification;
-  document.querySelector('#admin-link').hidden=!['admin','manager'].includes(auth.user?.role);
+  accountLink.hidden=auth.mode!=='accounts'||state.config.verification||state.config.qa;
+  document.querySelector('#admin-link').hidden=state.config.qa||!['admin','manager'].includes(auth.user?.role);
   const identity=document.querySelector('#signed-in-user');
   identity.hidden=!auth.user;
   identity.textContent=auth.user?`Signed in: ${auth.user.employeeName||auth.user.username}`:'';
@@ -185,6 +185,11 @@ async function boot() {
   els.dashboardTabButton.disabled=false;
   els.startButton.disabled=false;
   loadDashboard();
+  const refreshVisibleDashboard=()=>{
+    if(document.visibilityState!=='hidden' && els.dashboardView.classList.contains('active') && !state.pc) loadDashboard();
+  };
+  setInterval(refreshVisibleDashboard,30000);
+  document.addEventListener('visibilitychange',refreshVisibleDashboard);
   } catch(error) {
     setStatus('Could not load training','Refresh to try again. '+error.message);
   }
@@ -281,11 +286,27 @@ function renderDashboardCenterOptions(selected = '') {
 }
 
 function setupVerificationTools() {
-  const active=Boolean(state.config.verification);
+  const active=Boolean(state.config.verification||state.config.qa);
   document.querySelector('#verification-banner').hidden=!active;
   document.querySelector('#verification-tools').hidden=active||state.user?.role!=='admin';
+  if(state.config.qa) {
+    document.querySelector('#verification-banner strong').textContent='Account validation — separate test records';
+    document.querySelector('#verification-banner p').textContent='You are signed into the actual account. This view shows validation records only. Tests use the normal saving and dashboard workflow but are excluded from regular practice history, scores, appointments, and targets.';
+    document.querySelector('#exit-verification').textContent='Exit account validation';
+  }
   document.querySelector('#exit-verification').addEventListener('click',()=>{cleanupConnection();sessionStorage.removeItem('ffbVerificationToken');location.replace('/');});
-  if(active) return;
+  if(active||state.user?.role!=='admin') return;
+  fetchJson('/api/admin/users').then(payload=>{
+    document.querySelector('#validation-account').innerHTML=payload.users.filter(user=>user.active).map(user=>`<option value="${escapeHtml(user.id)}">${escapeHtml(user.username)} — ${escapeHtml(user.role)}${user.center?' · '+escapeHtml(user.center):''}</option>`).join('');
+  }).catch(error=>{document.querySelector('#validation-status').textContent=error.message;});
+  document.querySelector('#start-account-validation').addEventListener('click',async()=>{
+    const status=document.querySelector('#validation-status');
+    if(!window.confirm('Sign out now to test the selected account? You will need its username and password. Validation practices will be stored separately.')) return;
+    try {
+      const result=await fetchJson('/api/verification',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({mode:'account',userId:document.querySelector('#validation-account').value})});
+      cleanupConnection();sessionStorage.setItem('ffbVerificationToken',result.token);document.querySelector('#logout-form').requestSubmit();
+    } catch(error) {status.textContent=error.message;}
+  });
   const brand=document.querySelector('#verification-brand'), center=document.querySelector('#verification-center'), staff=document.querySelector('#verification-staff');
   const renderStaff=()=>{staff.innerHTML=['Verification staff',...(state.config.employeesByCenter[center.value]||[])].map(name=>`<option>${escapeHtml(name)}</option>`).join('');};
   const renderCenters=()=>{center.innerHTML=state.config.centers.filter(name=>state.config.brandByCenter[name]===brand.value).map(name=>`<option>${escapeHtml(name)}</option>`).join('');renderStaff();};
@@ -603,7 +624,7 @@ function updateSetupPreview() {
 }
 
 function rememberSignedInSetup(setup) {
-  if(state.config?.verification) return;
+  if(state.config?.verification||state.config?.qa) return;
   if (!setup?.employeeName || !setup?.center) return;
   state.signedInSetup = { ...setup };
   try {
@@ -614,7 +635,7 @@ function rememberSignedInSetup(setup) {
 }
 
 function getSignedInSetup() {
-  if(state.config?.verification) return null;
+  if(state.config?.verification||state.config?.qa) return null;
   if (state.signedInSetup?.employeeName && state.signedInSetup?.center) return { ...state.signedInSetup };
 
   try {
@@ -653,7 +674,7 @@ async function startRoleplay(event) {
   rememberSignedInSetup(state.setup);
   renderSkillPracticeBanner(null);
   state.pendingProgressSetup = state.setup;
-  if(state.config.verification) { await beginRoleplay();return; }
+  if(state.config.verification||state.config.qa) { await beginRoleplay();return; }
 
   try {
     const params = new URLSearchParams({
@@ -870,13 +891,13 @@ async function endAndEvaluate() {
     if (!response.ok) throw new Error(payload.detail || payload.error || "Could not evaluate.");
     if (payload.pending) {
       renderReport(payload.error, {plain:true});
-      els.saveStatus.textContent = 'Transcript saved; evaluation pending';
+      els.saveStatus.textContent = payload.qa ? 'Validation transcript saved separately; evaluation pending' : 'Transcript saved; evaluation pending';
       setStatus('Evaluation pending', 'Your transcript is saved. Retry evaluation from your dashboard.');
       loadDashboard();
       return;
     }
     renderReport(payload.report);
-    els.saveStatus.textContent = payload.verification ? 'Verification only — nothing saved or counted' : (payload.saved?.filename ? `Saved: ${payload.saved.filename}` : "Saved");
+    els.saveStatus.textContent = payload.qa ? 'Validation saved separately — excluded from normal practice metrics' : (payload.verification ? 'Verification only — nothing saved or counted' : (payload.saved?.filename ? `Saved: ${payload.saved.filename}` : "Saved"));
     setStatus("Evaluation ready", "Review the coaching report. You can start another practice when ready.");
     loadDashboard();
   } catch (error) {
@@ -918,7 +939,7 @@ async function endSkillPractice() {
     if (!response.ok) throw new Error(payload.detail || payload.error || "Could not save skill practice.");
 
     renderReport(`Focused skill practice complete: ${skillLabel(state.setup.focusSkill)}`, { plain: true });
-    els.saveStatus.textContent = payload.verification ? 'Verification only — nothing saved or counted' : (payload.saved?.filename ? "Saved as focused skill drill" : "Saved");
+    els.saveStatus.textContent = payload.qa ? 'Validation drill saved separately — excluded from normal practice metrics' : (payload.verification ? 'Verification only — nothing saved or counted' : (payload.saved?.filename ? "Saved as focused skill drill" : "Saved"));
     setStatus("Skill practice complete", payload.verification ? 'Verification only. No history or targets changed.' : "Saved separately from scored practice calls.");
     loadDashboard();
   } catch (error) {
