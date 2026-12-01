@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import {hashPassword,normalizeUsername,readBody,json} from './accountAuth.js';
-import {initialAccounts} from './config/accountRoster.js';
+import {initialAccounts,rolloutAccounts} from './config/accountRoster.js';
 import {brandByCenter} from './config/appConfig.js';
 export async function handleAdmin(req,res,url,store,employeesByCenter) {
   if(!url.pathname.startsWith('/api/admin/'))return false;
@@ -9,11 +9,19 @@ export async function handleAdmin(req,res,url,store,employeesByCenter) {
   const canManage=user=>!manager||(user.role==='trainer'&&req.user.allowedCenters.includes(user.center));
   const permittedRoster=manager?Object.fromEntries(Object.entries(employeesByCenter).filter(([center])=>req.user.allowedCenters.includes(center))):employeesByCenter;
   try{
-    if(url.pathname==='/api/admin/provision-roster'&&req.method==='POST'){
+    if(['/api/admin/provision-roster','/api/admin/provision-rollout'].includes(url.pathname)&&req.method==='POST'){
       if(manager){json(res,403,{error:'Full administrator access required.'});return true;}
       const credentials=[];const skipped=[];const failed=[];const renamed=[];
-      for(const {legacyUsername,...entry} of initialAccounts){
-        if(await store.userByUsername(entry.username)){skipped.push(entry.username);continue;}
+      const rollout=url.pathname==='/api/admin/provision-rollout';
+      for(const {legacyUsername,...entry} of (rollout?rolloutAccounts:initialAccounts)){
+        const existing=await store.userByUsername(entry.username);
+        if(existing){
+          const assigned=[...(existing.allowedCenters||[])].sort().join('|');
+          const expected=[...(entry.allowedCenters||[])].sort().join('|');
+          if(rollout&&(existing.role!==entry.role||existing.center!==entry.center||existing.employeeName!==entry.employeeName||assigned!==expected||!existing.active))failed.push(entry.username);
+          else skipped.push(entry.username);
+          continue;
+        }
         const legacy=legacyUsername?await store.userByUsername(legacyUsername):null;
         if(legacy){
           if(legacy.role!==entry.role||(legacy.center||null)!==(entry.center||null)||(legacy.employeeName||null)!==(entry.employeeName||null)){failed.push(entry.username);continue;}
@@ -21,7 +29,11 @@ export async function handleAdmin(req,res,url,store,employeesByCenter) {
           continue;
         }
         const password=crypto.randomBytes(18).toString('base64url');
-        try{await store.addUser({...entry,id:crypto.randomUUID(),passwordHash:await hashPassword(password),mustChangePassword:true});credentials.push({...entry,password});}
+        try{
+          await store.addUser({...entry,id:crypto.randomUUID(),passwordHash:await hashPassword(password),mustChangePassword:true});
+          if(entry.center&&employeesByCenter[entry.center]&&!employeesByCenter[entry.center].includes(entry.employeeName))employeesByCenter[entry.center].push(entry.employeeName);
+          credentials.push({...entry,password});
+        }
         catch{failed.push(entry.username);}
       }
       json(res,200,{credentials,skipped,failed,renamed});return true;

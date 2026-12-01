@@ -271,18 +271,20 @@ function renderDashboardFilters(dashboard) {
 function renderCenterOptions(selected = '') {
   const centers = state.config.centers.filter(center=>state.config.brandByCenter[center]===els.brand.value);
   const personal=state.user?.role==='trainer';
-  els.center.innerHTML=`${personal?'':'<option value="">Select center</option>'}${centers.map(center=>`<option>${escapeHtml(center)}</option>`).join('')}`;
-  els.center.disabled=personal || !els.brand.value;
-  els.center.value=personal?state.user.center:(centers.includes(selected)?selected:'');
+  const locked=personal||(state.user?.role==='manager'&&centers.length===1);
+  els.center.innerHTML=`${locked?'':'<option value="">Select center</option>'}${centers.map(center=>`<option>${escapeHtml(center)}</option>`).join('')}`;
+  els.center.disabled=locked || !els.brand.value;
+  els.center.value=personal?state.user.center:locked?centers[0]:(centers.includes(selected)?selected:'');
 }
 
 function renderDashboardCenterOptions(selected = '') {
   const brand=els.dashboardBrands.value;
   const centers=(state.dashboardOptions?.centers||[]).filter(center=>state.config.brandByCenter[center]===brand);
   const personal=state.user?.role==='trainer';
-  els.dashboardCenters.innerHTML=`${personal?'':`<option value="">${brand?'All centers in this brand':'Select a brand first'}</option>`}${centers.map(center=>`<option>${escapeHtml(center)}</option>`).join('')}`;
-  els.dashboardCenters.value=personal?state.user.center:(centers.includes(selected)?selected:'');
-  els.dashboardCenters.disabled=personal||!brand;
+  const locked=personal||(state.user?.role==='manager'&&centers.length===1);
+  els.dashboardCenters.innerHTML=`${locked?'':`<option value="">${brand?'All centers in this brand':'Select a brand first'}</option>`}${centers.map(center=>`<option>${escapeHtml(center)}</option>`).join('')}`;
+  els.dashboardCenters.value=personal?state.user.center:locked?centers[0]:(centers.includes(selected)?selected:'');
+  els.dashboardCenters.disabled=locked||!brand;
 }
 
 function setupVerificationTools() {
