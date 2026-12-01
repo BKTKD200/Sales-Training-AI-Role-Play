@@ -28,6 +28,8 @@
         <section id="verification-banner" class="verification-notice" hidden aria-label="Verification mode">
           <strong>Verification mode — nothing saved</strong>
           <p>Voice tests and evaluation previews do not count toward practice history, scores, appointments, or targets. Account changes are disabled.</p>
+          <button id="save-dashboard-test" type="button" hidden>Run dashboard save test</button>
+          <p id="dashboard-test-status" role="status"></p>
           <button id="exit-verification" type="button">Return to my admin account</button>
         </section>
         <details id="verification-tools" hidden>
@@ -41,10 +43,9 @@
           <p id="verification-status" role="status"></p>
           <hr>
           <h2>Validate an actual account</h2>
-          <p>View the selected account with its assigned permissions while preserving its password and first-login setup. Test records are saved separately and excluded from normal practice metrics. Credential sign-in can also be tested separately.</p>
+          <p>View the selected account with its assigned permissions while preserving its password and first-login setup. Only authenticated administrators can run tests; test records are saved separately and excluded from normal practice metrics.</p>
           <label>Account to validate<select id="validation-account"></select></label>
           <button id="view-account" type="button">View as selected account</button>
-          <button id="start-account-validation" type="button">Sign out and validate selected account</button>
           <p id="validation-status" role="status"></p>
         </details>
         <nav class="account-actions" aria-label="Account settings"><a id="account-link" href="/account" hidden>Change password</a><a id="admin-link" href="/admin" hidden>Manage accounts and backups</a></nav>
@@ -364,6 +365,6 @@
       </section>
     </div>
 
-    <script type="module" src="/app.js?v=20261201-v44"></script>
+    <script type="module" src="/app.js?v=20261201-v45"></script>
   </body>
 </html>

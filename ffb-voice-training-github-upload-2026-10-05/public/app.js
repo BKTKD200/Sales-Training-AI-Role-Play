@@ -297,6 +297,21 @@ function setupVerificationTools() {
     document.querySelector('#exit-verification').textContent='Exit account validation';
   }
   document.querySelector('#exit-verification').addEventListener('click',()=>{cleanupConnection();sessionStorage.removeItem('ffbVerificationToken');location.replace('/');});
+  const saveTest=document.querySelector('#save-dashboard-test'),testStatus=document.querySelector('#dashboard-test-status');
+  saveTest.hidden=!state.config.accountPreview;
+  if(state.config.accountPreview) saveTest.addEventListener('click',async()=>{
+    if(state.pc){testStatus.textContent='Finish the active voice session first.';return;}
+    saveTest.disabled=true;testStatus.textContent='Evaluating and saving a separate test record…';
+    try{
+      const setup={...setupFromForm(),center:state.user.center,employeeName:state.user.employeeName};
+      const transcript=[{speaker:'representative',text:'ADMIN VALIDATION ONLY. This is a synthetic dashboard save test, not a staff practice. Thank you for calling '+setup.brand+'. What brings you in today?'},{speaker:'prospect',text:'I want to build strength and exercise consistently. Evenings work best.'},{speaker:'representative',text:'We can help with coaching and a consistent routine. Would tomorrow at 6 PM work for an introductory visit?'},{speaker:'prospect',text:'Yes, tomorrow at 6 PM works.'},{speaker:'representative',text:'You are booked for tomorrow at 6 PM. We look forward to meeting you.'}];
+      const result=await fetchJson('/api/verification/practice',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({setup,transcript})});
+      if(!result.saved?.filename)throw new Error('No saved record was returned.');
+      if(result.report)renderReport(result.report);
+      testStatus.textContent=result.pending?'Test transcript saved separately; evaluation pending. Retry from the test dashboard.':'Test record saved separately. Open Dashboard to verify the updated count and report.';
+      await loadDashboard();
+    }catch(error){testStatus.textContent=error.message;}finally{saveTest.disabled=false;}
+  });
   if(active||state.user?.role!=='admin') return;
   fetchJson('/api/admin/users').then(payload=>{
     document.querySelector('#validation-account').innerHTML=payload.users.filter(user=>user.active).map(user=>`<option value="${escapeHtml(user.id)}">${escapeHtml(user.username)} — ${escapeHtml(user.role)}${user.center?' · '+escapeHtml(user.center):''}</option>`).join('');
@@ -306,14 +321,6 @@ function setupVerificationTools() {
       const result=await fetchJson('/api/verification',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({mode:'view-account',userId:document.querySelector('#validation-account').value})});
       cleanupConnection();sessionStorage.setItem('ffbVerificationToken',result.token);location.replace('/');
     } catch(error) {document.querySelector('#validation-status').textContent=error.message;}
-  });
-  document.querySelector('#start-account-validation').addEventListener('click',async()=>{
-    const status=document.querySelector('#validation-status');
-    if(!window.confirm('Sign out now to test the selected account? You will need its username and password. Validation practices will be stored separately.')) return;
-    try {
-      const result=await fetchJson('/api/verification',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({mode:'account',userId:document.querySelector('#validation-account').value})});
-      cleanupConnection();sessionStorage.setItem('ffbVerificationToken',result.token);document.querySelector('#logout-form').requestSubmit();
-    } catch(error) {status.textContent=error.message;}
   });
   const brand=document.querySelector('#verification-brand'), center=document.querySelector('#verification-center'), staff=document.querySelector('#verification-staff');
   const renderStaff=()=>{staff.innerHTML=['Verification staff',...(state.config.employeesByCenter[center.value]||[])].map(name=>`<option>${escapeHtml(name)}</option>`).join('');};
