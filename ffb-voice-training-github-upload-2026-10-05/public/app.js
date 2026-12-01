@@ -89,6 +89,7 @@ const els = {
 boot();
 
 async function boot() {
+  try {
   const response = await appFetch("/api/config");
   if (response.status === 401) { window.location.replace("/login"); return; }
   state.config = await response.json();
@@ -180,7 +181,13 @@ async function boot() {
     state.setup=setupFromForm();
   }
   updateSetupPreview();
+  els.practiceTabButton.disabled=false;
+  els.dashboardTabButton.disabled=false;
+  els.startButton.disabled=false;
   loadDashboard();
+  } catch(error) {
+    setStatus('Could not load training','Refresh to try again. '+error.message);
+  }
 }
 
 async function refreshHealth() {

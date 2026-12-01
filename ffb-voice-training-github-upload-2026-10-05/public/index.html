@@ -17,8 +17,8 @@
         </div>
 
         <nav class="app-tabs" aria-label="App sections">
-          <button id="practice-tab-button" type="button" class="active">Practice</button>
-          <button id="dashboard-tab-button" type="button">Dashboard</button>
+          <button id="practice-tab-button" type="button" class="active" disabled>Practice</button>
+          <button id="dashboard-tab-button" type="button" disabled>Dashboard</button>
         </nav>
 
         <form id="logout-form" method="post" action="/logout" hidden>
@@ -83,7 +83,7 @@
             <select id="objectionType" name="objectionType"></select>
           </label>
 
-          <button id="start-button" type="submit" class="primary">Start live role-play</button>
+          <button id="start-button" type="submit" class="primary" disabled>Start live role-play</button>
         </form>
 
         <form id="dashboard-filters" class="form app-view">
@@ -357,6 +357,6 @@
       </section>
     </div>
 
-    <script type="module" src="/app.js?v=20261201-v38"></script>
+    <script type="module" src="/app.js?v=20261201-v39"></script>
   </body>
 </html>
