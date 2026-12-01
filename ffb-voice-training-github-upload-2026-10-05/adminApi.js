@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import {hashPassword,normalizeUsername,readBody,json} from './accountAuth.js';
 import {initialAccounts} from './config/accountRoster.js';
+import {brandByCenter} from './config/appConfig.js';
 export async function handleAdmin(req,res,url,store,employeesByCenter) {
   if(!url.pathname.startsWith('/api/admin/'))return false;
   if(!['admin','manager'].includes(req.user?.role)||store.mode!=='mysql'){json(res,403,{error:'Administrator account required.'});return true;}
@@ -29,11 +30,16 @@ export async function handleAdmin(req,res,url,store,employeesByCenter) {
     if(url.pathname==='/api/admin/users'&&req.method==='POST'){
       const body=await readBody(req,8192);const role=['admin','manager','trainer'].includes(body.role)?body.role:'trainer';
       if(manager&&(role!=='trainer'||!req.user.allowedCenters.includes(body.center)))throw new Error('Select a trainer in one of your managed centers.');
-      if(role!=='admin'&&!employeesByCenter[body.center]?.includes(body.employeeName))throw new Error('Select a configured center and employee.');
+      const employeeName=String(body.employeeName||'').trim();
+      if(role!=='admin'&&(!Object.hasOwn(employeesByCenter,body.center)||!employeeName||employeeName.length>100||/[\x00-\x1f]/.test(employeeName)))throw new Error('Select a configured center and enter a staff name of up to 100 characters.');
       const allowedCenters=role==='manager'?[...new Set(body.allowedCenters||[])]:[];
       if(role==='manager'&&(!allowedCenters.length||allowedCenters.some(center=>!employeesByCenter[center])||!allowedCenters.includes(body.center)))throw new Error('Select managed centers including the manager’s own center.');
-      const user={id:crypto.randomUUID(),username:normalizeUsername(body.username),passwordHash:await hashPassword(body.password),role,center:role!=='admin'?body.center:null,employeeName:role!=='admin'?body.employeeName:null,allowedCenters,mustChangePassword:true};
+      if(role==='manager'&&allowedCenters.some(center=>brandByCenter[center]!==brandByCenter[body.center]))throw new Error('Select managed centers within the same brand.');
+      const username=normalizeUsername(body.username);
+      if(username.includes('@'))throw new Error('Use a username rather than an address.');
+      const user={id:crypto.randomUUID(),username,passwordHash:await hashPassword(body.password),role,center:role!=='admin'?body.center:null,employeeName:role!=='admin'?employeeName:null,allowedCenters,mustChangePassword:true};
       try{await store.addUser(user);}catch(error){if(error.code==='ER_DUP_ENTRY')throw new Error('That username or employee already has an account.');throw error;}
+      if(role!=='admin'&&!employeesByCenter[body.center].includes(employeeName))employeesByCenter[body.center].push(employeeName);
       json(res,201,{ok:true});return true;
     }
     if(url.pathname==='/api/admin/reset-password'&&req.method==='POST'){

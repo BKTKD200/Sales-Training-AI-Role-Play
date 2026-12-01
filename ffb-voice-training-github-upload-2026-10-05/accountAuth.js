@@ -9,7 +9,7 @@ export const json=(res,status,body)=>{res.writeHead(status,{'Content-Type':'appl
 const digest=value=>crypto.createHash('sha256').update(value).digest('hex');
 const publicUser=user=>({id:user.id,username:user.username,role:user.role,center:user.center,employeeName:user.employeeName,allowedCenters:user.allowedCenters||[],mustChangePassword:Boolean(user.mustChangePassword)});
 
-export async function createAccountGate({store,env}) {
+export async function createAccountGate({store,env,resolveUser}) {
   if(store.mode!=='mysql')throw new Error('Individual accounts require persistent MySQL storage.');
   const production=env.NODE_ENV==='production';
   if(production&&!env.APP_ORIGIN?.startsWith('https://'))throw new Error('Set APP_ORIGIN to the HTTPS website URL.');
@@ -29,7 +29,7 @@ export async function createAccountGate({store,env}) {
     if(url.pathname==='/healthz'&&req.method==='GET'){json(res,200,{ok:true});return true;}
     if(!['GET','HEAD'].includes(req.method)&&req.headers.origin!==(env.APP_ORIGIN||`http://${req.headers.host}`)){json(res,403,{error:'Request origin is not allowed.'});return true;}
     const token=String(req.headers.cookie||'').split(';').map(x=>x.trim()).find(x=>x.startsWith(cookieName+'='))?.slice(cookieName.length+1)||'';
-    const user=token?await store.loginUser(digest(token)):null;
+    let user=token?await store.loginUser(digest(token)):null;
     req.user=user;
     if(url.pathname==='/api/login-mode'&&req.method==='GET'){json(res,200,{mode:'accounts'});return true;}
     if(url.pathname==='/login'&&req.method==='POST'){
@@ -51,6 +51,11 @@ export async function createAccountGate({store,env}) {
       if(user&&['/login','/login.html'].includes(url.pathname)){redirect(res,user.mustChangePassword?'/account':'/');return true;}return false;
     }
     if(!user){if(url.pathname.startsWith('/api/')||req.method!=='GET')json(res,401,{error:'Sign in to continue.'});else redirect(res,'/login');return true;}
+    if (resolveUser) {
+      try { user = resolveUser(req,user); req.user=user; }
+      catch(error) { json(res,403,{error:error.message,code:'VERIFICATION_EXPIRED'});return true; }
+    }
+    if(req.verification && (url.pathname.startsWith('/api/admin/') || url.pathname.startsWith('/api/account/') || ['/admin','/admin.html','/admin.js'].includes(url.pathname))) { json(res,403,{error:'Account changes and exports are disabled during verification.'});return true; }
     if(url.pathname==='/api/auth'&&req.method==='GET'){json(res,200,{enabled:true,mode:'accounts',user:publicUser(user),storage:'mysql'});return true;}
     if(url.pathname==='/api/account/password'&&req.method==='POST'){
       try{
@@ -68,4 +73,4 @@ export async function createAccountGate({store,env}) {
   };
 }
 
-export function normalizeUsername(value){const username=String(value||'').trim().toLowerCase();if(!/^[a-z0-9][a-z0-9._@+-]{2,99}$/.test(username))throw new Error('Use a username of 3–100 letters, numbers, or email characters.');return username;}
+export function normalizeUsername(value){const username=String(value||'').trim().toLowerCase();if(!/^[a-z0-9][a-z0-9._@+-]{2,99}$/.test(username))throw new Error('Use a username of 3–100 characters: letters, numbers, periods, underscores, or hyphens.');return username;}

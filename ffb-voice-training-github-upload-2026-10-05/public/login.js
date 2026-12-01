@@ -11,7 +11,7 @@ async function loadMode() {
     document.querySelector('#username').required=individual;
     document.querySelector('#password-label').textContent=individual?'Password':'Team password';
     document.querySelector('#login-heading').textContent=individual?'Your training account':'Team sign-in';
-    document.querySelector('#login-help').textContent=individual?'Sign in to access your training history. Contact your administrator for an account or password reset.':'Enter your team password to practice and view coaching progress.';
+    document.querySelector('#login-help').textContent=individual?'Sign in with your assigned username. Keep your login details somewhere safe. Contact Ben if you need an account or have trouble signing in.':'Enter your team password to practice and view coaching progress.';
     form.querySelector('button').disabled=false;
     form.querySelector('button').textContent='Sign in';
   }catch(error){document.querySelector('#login-status').textContent=error.message;}

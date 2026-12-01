@@ -23,6 +23,8 @@ const els = {
   form: document.querySelector("#setup-form"),
   keySetup: document.querySelector("#key-setup"),
   center: document.querySelector("#center"),
+  brand: document.querySelector('#brand'),
+  dashboardBrands: document.querySelector('#dashboard-brands'),
   employeeName: document.querySelector("#employeeName"),
   objectionWrap: document.querySelector("#objection-wrap"),
   objectionType: document.querySelector("#objectionType"),
@@ -87,14 +89,15 @@ const els = {
 boot();
 
 async function boot() {
-  const response = await fetch("/api/config");
+  const response = await appFetch("/api/config");
   if (response.status === 401) { window.location.replace("/login"); return; }
   state.config = await response.json();
-  const auth = await (await fetch("/api/auth")).json();
+  if (!response.ok) { sessionStorage.removeItem('ffbVerificationToken'); window.location.replace('/'); return; }
+  const auth = await (await appFetch("/api/auth")).json();
   state.user = auth.user;
   if(auth.user?.mustChangePassword){window.location.replace('/account');return;}
   const accountLink=document.querySelector('#account-link');
-  accountLink.hidden=auth.mode!=='accounts';
+  accountLink.hidden=auth.mode!=='accounts'||state.config.verification;
   document.querySelector('#admin-link').hidden=!['admin','manager'].includes(auth.user?.role);
   const identity=document.querySelector('#signed-in-user');
   identity.hidden=!auth.user;
@@ -106,7 +109,15 @@ async function boot() {
     localStorage.removeItem("ffbVoiceRoleplaySignedInSetup");
   });
 
-  els.center.innerHTML = `<option value="">Select center</option>${state.config.centers.map((center) => `<option>${escapeHtml(center)}</option>`).join("")}`;
+  const lockedBrand = state.user?.role === 'trainer' || state.user?.role === 'manager';
+  const brandOptions = state.config.brands;
+  for (const select of [els.brand,els.dashboardBrands]) {
+    select.innerHTML = `${lockedBrand ? '' : '<option value="">'+(select===els.brand?'Select brand':'All brands')+'</option>'}${brandOptions.map(brand=>`<option>${escapeHtml(brand)}</option>`).join('')}`;
+    select.value = lockedBrand ? brandOptions[0] : '';
+    select.disabled = lockedBrand;
+  }
+  renderCenterOptions();
+  setupVerificationTools();
   renderEmployeeOptions();
   els.objectionType.innerHTML = state.config.curveBallChallenges
     .map((challenge) => `<option value="${challenge.id}">${escapeHtml(challenge.label)}</option>`)
@@ -119,6 +130,16 @@ async function boot() {
   els.center.addEventListener("change", () => {
     renderEmployeeOptions();
     updateSetupPreview();
+  });
+  els.brand.addEventListener('change',()=>{renderCenterOptions();renderEmployeeOptions();updateSetupPreview();});
+  els.dashboardBrands.addEventListener('change',()=>{
+    state.dashboardRequest++;
+    state.historyPage=0;
+    els.dashboardCenters.value='';
+    els.dashboardEmployees.value='';
+    renderDashboardCenterOptions();
+    renderDashboardEmployeeOptions('');
+    loadDashboard();
   });
   els.form.addEventListener("submit", startRoleplay);
   els.endButton.addEventListener("click", endAndEvaluate);
@@ -206,6 +227,7 @@ async function loadDashboard() {
   try {
     const params = new URLSearchParams({
       centers: els.dashboardCenters.value || "",
+      brand: els.dashboardBrands.value || '',
       employees: els.dashboardEmployees.value || "",
       historyPage: String(state.historyPage),
       period1Start: els.period1Start.value,
@@ -226,16 +248,47 @@ async function loadDashboard() {
 
 function renderDashboardFilters(dashboard) {
   state.dashboardOptions = dashboard.options;
-  const ownOnly = dashboard.options.centers.length === 1;
-  const selectedCenter = ownOnly ? dashboard.options.centers[0] : (dashboard.filters.centers[0] || "");
-  els.dashboardCenters.innerHTML = `${ownOnly ? "" : '<option value="">All accessible centers</option>'}${dashboard.options.centers.map(center => `<option value="${escapeHtml(center)}">${escapeHtml(center)}</option>`).join("")}`;
-  els.dashboardCenters.value = selectedCenter;
-  els.dashboardCenters.disabled = ownOnly;
+  renderDashboardCenterOptions(dashboard.filters.centers[0] || '');
   renderDashboardEmployeeOptions(dashboard.filters.employees[0] || "");
   els.period1Start.value = dashboard.filters.period1Start;
   els.period1End.value = dashboard.filters.period1End;
   els.period2Start.value = dashboard.filters.period2Start;
   els.period2End.value = dashboard.filters.period2End;
+}
+
+function renderCenterOptions(selected = '') {
+  const centers = state.config.centers.filter(center=>state.config.brandByCenter[center]===els.brand.value);
+  const personal=state.user?.role==='trainer';
+  els.center.innerHTML=`${personal?'':'<option value="">Select center</option>'}${centers.map(center=>`<option>${escapeHtml(center)}</option>`).join('')}`;
+  els.center.disabled=personal || !els.brand.value;
+  els.center.value=personal?state.user.center:(centers.includes(selected)?selected:'');
+}
+
+function renderDashboardCenterOptions(selected = '') {
+  const brand=els.dashboardBrands.value;
+  const centers=(state.dashboardOptions?.centers||[]).filter(center=>state.config.brandByCenter[center]===brand);
+  const personal=state.user?.role==='trainer';
+  els.dashboardCenters.innerHTML=`${personal?'':`<option value="">${brand?'All centers in this brand':'Select a brand first'}</option>`}${centers.map(center=>`<option>${escapeHtml(center)}</option>`).join('')}`;
+  els.dashboardCenters.value=personal?state.user.center:(centers.includes(selected)?selected:'');
+  els.dashboardCenters.disabled=personal||!brand;
+}
+
+function setupVerificationTools() {
+  const active=Boolean(state.config.verification);
+  document.querySelector('#verification-banner').hidden=!active;
+  document.querySelector('#verification-tools').hidden=active||state.user?.role!=='admin';
+  document.querySelector('#exit-verification').addEventListener('click',()=>{cleanupConnection();sessionStorage.removeItem('ffbVerificationToken');location.replace('/');});
+  if(active) return;
+  const brand=document.querySelector('#verification-brand'), center=document.querySelector('#verification-center'), staff=document.querySelector('#verification-staff');
+  const renderStaff=()=>{staff.innerHTML=['Verification staff',...(state.config.employeesByCenter[center.value]||[])].map(name=>`<option>${escapeHtml(name)}</option>`).join('');};
+  const renderCenters=()=>{center.innerHTML=state.config.centers.filter(name=>state.config.brandByCenter[name]===brand.value).map(name=>`<option>${escapeHtml(name)}</option>`).join('');renderStaff();};
+  brand.addEventListener('change',renderCenters);center.addEventListener('change',renderStaff);renderCenters();
+  document.querySelector('#start-verification').addEventListener('click',async()=>{
+    const status=document.querySelector('#verification-status');
+    try { const result=await fetchJson('/api/verification',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({role:document.querySelector('#verification-role').value,center:center.value,employeeName:staff.value})});
+      cleanupConnection();sessionStorage.setItem('ffbVerificationToken',result.token);location.replace('/');
+    } catch(error) {status.textContent=error.message;}
+  });
 }
 
 function renderDashboardEmployeeOptions(selected) {
@@ -543,6 +596,7 @@ function updateSetupPreview() {
 }
 
 function rememberSignedInSetup(setup) {
+  if(state.config?.verification) return;
   if (!setup?.employeeName || !setup?.center) return;
   state.signedInSetup = { ...setup };
   try {
@@ -553,6 +607,7 @@ function rememberSignedInSetup(setup) {
 }
 
 function getSignedInSetup() {
+  if(state.config?.verification) return null;
   if (state.signedInSetup?.employeeName && state.signedInSetup?.center) return { ...state.signedInSetup };
 
   try {
@@ -572,7 +627,8 @@ function restoreSignedInSetup() {
   const saved = getSignedInSetup();
   if (!saved?.employeeName || !saved?.center) return;
   if (!state.config.centers.includes(saved.center)) return;
-
+  els.brand.value=state.config.brandByCenter[saved.center];
+  renderCenterOptions(saved.center);
   els.center.value = saved.center;
   renderEmployeeOptions();
   const employees = state.config.employeesByCenter?.[saved.center] || [];
@@ -590,6 +646,7 @@ async function startRoleplay(event) {
   rememberSignedInSetup(state.setup);
   renderSkillPracticeBanner(null);
   state.pendingProgressSetup = state.setup;
+  if(state.config.verification) { await beginRoleplay();return; }
 
   try {
     const params = new URLSearchParams({
@@ -659,7 +716,7 @@ async function beginRoleplay() {
     await state.pc.setLocalDescription(offer);
     await waitForIceGathering(state.pc);
 
-    const response = await fetch("/api/live-session", {
+    const response = await appFetch("/api/live-session", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ setup: state.setup, sdp: state.pc.localDescription.sdp }),
@@ -797,7 +854,7 @@ async function endAndEvaluate() {
       .map((entry) => ({ speaker: entry.speaker, text: entry.text.trim(), startedAt: entry.startedAt }))
       .filter((entry) => entry.text);
 
-    const response = await fetch("/api/evaluate", {
+    const response = await appFetch("/api/evaluate", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ setup: state.setup, transcript: cleanTranscript }),
@@ -812,7 +869,7 @@ async function endAndEvaluate() {
       return;
     }
     renderReport(payload.report);
-    els.saveStatus.textContent = payload.saved?.filename ? `Saved: ${payload.saved.filename}` : "Saved";
+    els.saveStatus.textContent = payload.verification ? 'Verification only — nothing saved or counted' : (payload.saved?.filename ? `Saved: ${payload.saved.filename}` : "Saved");
     setStatus("Evaluation ready", "Review the coaching report. You can start another practice when ready.");
     loadDashboard();
   } catch (error) {
@@ -845,7 +902,7 @@ async function endSkillPractice() {
     .filter((entry) => entry.text);
 
   try {
-    const response = await fetch("/api/skill-practice", {
+    const response = await appFetch("/api/skill-practice", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ setup: state.setup, transcript: cleanTranscript }),
@@ -854,8 +911,8 @@ async function endSkillPractice() {
     if (!response.ok) throw new Error(payload.detail || payload.error || "Could not save skill practice.");
 
     renderReport(`Focused skill practice complete: ${skillLabel(state.setup.focusSkill)}`, { plain: true });
-    els.saveStatus.textContent = payload.saved?.filename ? "Saved as focused skill drill" : "Saved";
-    setStatus("Skill practice complete", "Saved separately from scored practice calls.");
+    els.saveStatus.textContent = payload.verification ? 'Verification only — nothing saved or counted' : (payload.saved?.filename ? "Saved as focused skill drill" : "Saved");
+    setStatus("Skill practice complete", payload.verification ? 'Verification only. No history or targets changed.' : "Saved separately from scored practice calls.");
     loadDashboard();
   } catch (error) {
     renderReport(`Focused skill practice complete, but saving failed: ${error.message}`, { plain: true, error: true });
@@ -879,10 +936,16 @@ function setupFromForm() {
   };
 }
 
+function appFetch(url, options={}) {
+  const token=sessionStorage.getItem('ffbVerificationToken');
+  return fetch(url,{...options,headers:{...options.headers,...(token?{'X-FFB-Verification':token}:{})}});
+}
+
 async function fetchJson(url, options) {
-  const response = await fetch(url, options);
+  const response = await appFetch(url, options);
   if(response.status===401){cleanupConnection();window.location.replace('/login');throw new Error('Sign in to continue.');}
   const payload = await response.json();
+  if(payload.code==='VERIFICATION_EXPIRED'){cleanupConnection();sessionStorage.removeItem('ffbVerificationToken');window.location.replace('/');throw new Error(payload.error);}
   if(payload.code==='PASSWORD_CHANGE_REQUIRED'){window.location.replace('/account');throw new Error('Change your temporary password to continue.');}
   if (!response.ok) throw new Error(payload.detail || payload.error || "Request failed.");
   return payload;
