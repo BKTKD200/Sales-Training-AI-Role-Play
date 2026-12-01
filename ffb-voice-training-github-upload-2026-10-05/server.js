@@ -61,7 +61,7 @@ const server = createServer(async (req, res) => {
     const url = new URL(req.url || "/", `http://${req.headers.host}`);
     if (await accessGate(req, res, url)) return;
     if (url.pathname === '/api/verification' && req.method === 'POST') {
-      if(req.verification || req.user?.role !== 'admin') return sendJson(res,{error:'Full administrator access required.'},403);
+      if(req.verification || req.qa || req.user?.role !== 'admin') return sendJson(res,{error:'Full administrator access required.'},403);
       try { return sendJson(res,await verification.begin(req.user,await readJson(req),store)); }
       catch(error) { return sendJson(res,{error:error.message},400); }
     }
@@ -78,6 +78,7 @@ const server = createServer(async (req, res) => {
         brandByCenter: Object.fromEntries(Object.keys(visibleRoster(req.user)).map(center=>[center,brandByCenter[center]])),
         brands: [...new Set(Object.keys(visibleRoster(req.user)).map(center=>brandByCenter[center]))],
         verification: Boolean(req.verification),
+        qa: Boolean(req.qa),
         difficulties: ["Beginner", "Curve Balls"],
         callDirections: ["inbound", "outbound"],
         curveBallChallenges: Object.entries(curveBallChallenges).map(([id, value]) => ({
@@ -194,7 +195,7 @@ async function handleEvaluate(req, res) {
   if(req.verification && body.recordId) return sendJson(res,{error:'Saved records cannot be reevaluated during verification.'},403);
   if (body.recordId) {
     if(typeof body.recordId !== 'string' || !/^[-a-zA-Z0-9._]{1,250}\.json$/.test(body.recordId))return sendJson(res,{error:'Invalid saved practice identifier.'},400);
-    existing = (await store.listRecords('call', req.user, {ids:[body.recordId]})).find(record => record.filename === body.recordId);
+    existing = (await store.listRecords(req.qa?'qa-call':'call', req.user, {ids:[body.recordId]})).find(record => record.filename === body.recordId);
     if (!existing) return sendJson(res, {error:'Saved practice was not found in your accessible history.'}, 404);
     if (existing.evaluationStatus !== 'pending') return sendJson(res, {report:existing.report,saved:{filename:existing.filename}});
   }
@@ -207,7 +208,7 @@ async function handleEvaluate(req, res) {
   }
 
   const pending = existing || {setup,transcript,transcriptText,report:'',evaluationStatus:'pending',savedAt:new Date().toISOString(),recordedBy:req.user?.id||null};
-  const saved = req.verification ? null : (existing ? {filename:existing.filename} : await saveSession(pending, req.user?.id));
+  const saved = req.verification ? null : (existing ? {filename:existing.filename} : await saveSession(pending, req.user?.id,Boolean(req.qa)));
   try {
   requireApiKey();
   const instructions = buildEvaluatorInstructions({ setup, transcriptText });
@@ -237,12 +238,12 @@ async function handleEvaluate(req, res) {
   const {filename, ...record} = pending;
   const outcome = extractAppointmentOutcome(report);
   if(req.verification) return sendJson(res,{report,verification:true,saved:null});
-  await store.updateRecord('call',saved.filename,{...record,report,evaluationStatus:'complete',appointmentOutcome:{...outcome,source:'report-section-v2'},dashboardSummary:{score:extractScore(report),appointmentSecured:outcome.secured,appointmentAttempted:outcome.attempted,mainOpportunity:extractMainOpportunity(report)}},req.user);
-  sendJson(res, { report, saved });
+  await store.updateRecord(req.qa?'qa-call':'call',saved.filename,{...record,report,evaluationStatus:'complete',appointmentOutcome:{...outcome,source:'report-section-v2'},dashboardSummary:{score:extractScore(report),appointmentSecured:outcome.secured,appointmentAttempted:outcome.attempted,mainOpportunity:extractMainOpportunity(report)}},req.user);
+  sendJson(res, { report, saved, qa:Boolean(req.qa) });
   } catch (error) {
     console.error('Saved practice awaiting evaluation:', error.message);
     if(req.verification) return sendJson(res,{verification:true,error:'Verification evaluation could not complete. Nothing was saved; you can run another test.'},502);
-    sendJson(res,{saved,pending:true,error:'Your transcript is saved. Evaluation is pending; use Retry evaluation in your dashboard.'});
+    sendJson(res,{saved,pending:true,qa:Boolean(req.qa),error:'Your transcript is saved. Evaluation is pending; use Retry evaluation in your dashboard.'});
   }
 }
 
@@ -260,8 +261,8 @@ async function handleSkillPractice(req, res) {
     setup,
     transcript,
     transcriptText: transcriptToText(transcript),
-  }, req.user?.id);
-  sendJson(res, { saved });
+  }, req.user?.id,Boolean(req.qa));
+  sendJson(res, { saved, qa:Boolean(req.qa) });
 }
 
 async function handleDashboard(url, res, user) {
@@ -357,14 +358,14 @@ async function handleProgress(url, res, user) {
 }
 
 async function loadSavedSessions(user, ids) {
-  return (await store.listRecords('call',user,{summary:!ids,ids})).filter(record=>!ids||ids.includes(record.filename)).map(parsed=>{
+  return (await store.listRecords(user?.qa?'qa-call':'call',user,{summary:!ids,ids})).filter(record=>!ids||ids.includes(record.filename)).map(parsed=>{
     const setup=parsed.setup||{};const report=String(parsed.report||'');
     const summary=parsed.dashboardSummary;
     return {id:parsed.filename,evaluationStatus:parsed.evaluationStatus||'complete',employeeName:setup.employeeName||'Unknown',center:setup.center||'Unknown',brand:setup.brand||'',callDirection:setup.callDirection||'',difficulty:setup.difficulty||'',objectionType:setup.objectionType||'none',savedAt:parsed.savedAt||dateFromSessionFilename(parsed.filename),score:summary?.score??extractScore(report),appointmentSecured:summary?summary.appointmentSecured:extractAppointmentSecured(report),appointmentAttempted:summary?summary.appointmentAttempted:extractAppointmentAttempted(report),mainOpportunity:summary?.mainOpportunity??extractMainOpportunity(report),transcript:parsed.transcript||[],transcriptText:parsed.transcriptText||transcriptToText(parsed.transcript||[]),report};
   });
 }
 async function loadSavedSkillPractices(user) {
-  return (await store.listRecords('skill',user,{summary:true})).map(parsed=>{const setup=parsed.setup||{};return {id:parsed.filename,employeeName:setup.employeeName||'Unknown',center:setup.center||'Unknown',brand:setup.brand||'',focusSkill:setup.focusSkill||'Focused skill',savedAt:parsed.savedAt||dateFromSessionFilename(parsed.filename),transcript:parsed.transcript||[],transcriptText:parsed.transcriptText||transcriptToText(parsed.transcript||[])};});
+  return (await store.listRecords(user?.qa?'qa-skill':'skill',user,{summary:true})).map(parsed=>{const setup=parsed.setup||{};return {id:parsed.filename,employeeName:setup.employeeName||'Unknown',center:setup.center||'Unknown',brand:setup.brand||'',focusSkill:setup.focusSkill||'Focused skill',savedAt:parsed.savedAt||dateFromSessionFilename(parsed.filename),transcript:parsed.transcript||[],transcriptText:parsed.transcriptText||transcriptToText(parsed.transcript||[])};});
 }
 
 function parseDashboardFilters(url) {
@@ -693,11 +694,11 @@ function shuffle(items) {
   return items;
 }
 
-async function saveSession(record,userId) {
-  return store.saveRecord('call',recordFilename('call',record),{...record,savedAt:new Date().toISOString()},userId||null);
+async function saveSession(record,userId,qa=false) {
+  return store.saveRecord(qa?'qa-call':'call',recordFilename('call',record),{...record,savedAt:new Date().toISOString()},userId||null);
 }
-async function saveSkillPractice(record,userId) {
-  return store.saveRecord('skill',recordFilename('skill',record),{...record,savedAt:new Date().toISOString(),recordType:'skill-practice'},userId||null);
+async function saveSkillPractice(record,userId,qa=false) {
+  return store.saveRecord(qa?'qa-skill':'skill',recordFilename('skill',record),{...record,savedAt:new Date().toISOString(),recordType:'skill-practice'},userId||null);
 }
 function visibleRoster(user) {
   return rosterForUser(user,employeesByCenter);
