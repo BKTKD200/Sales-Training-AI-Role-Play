@@ -292,8 +292,8 @@ function setupVerificationTools() {
   document.querySelector('#verification-banner').hidden=!active;
   document.querySelector('#verification-tools').hidden=active||state.user?.role!=='admin';
   if(state.config.qa) {
-    document.querySelector('#verification-banner strong').textContent='Account validation — separate test records';
-    document.querySelector('#verification-banner p').textContent='You are signed into the actual account. This view shows validation records only. Tests use the normal saving and dashboard workflow but are excluded from regular practice history, scores, appointments, and targets.';
+    document.querySelector('#verification-banner strong').textContent=state.config.accountPreview?'Admin account preview — separate test records':'Account validation — separate test records';
+    document.querySelector('#verification-banner p').textContent=state.config.accountPreview?'You are viewing '+state.user.username+' with this account’s assigned permissions. Passwords and first-login setup are unchanged. This view shows test records only; saves are excluded from normal practice history, scores, appointments, and targets.':'You are signed into the actual account. This view shows validation records only. Tests use the normal saving and dashboard workflow but are excluded from regular practice history, scores, appointments, and targets.';
     document.querySelector('#exit-verification').textContent='Exit account validation';
   }
   document.querySelector('#exit-verification').addEventListener('click',()=>{cleanupConnection();sessionStorage.removeItem('ffbVerificationToken');location.replace('/');});
@@ -301,6 +301,12 @@ function setupVerificationTools() {
   fetchJson('/api/admin/users').then(payload=>{
     document.querySelector('#validation-account').innerHTML=payload.users.filter(user=>user.active).map(user=>`<option value="${escapeHtml(user.id)}">${escapeHtml(user.username)} — ${escapeHtml(user.role)}${user.center?' · '+escapeHtml(user.center):''}</option>`).join('');
   }).catch(error=>{document.querySelector('#validation-status').textContent=error.message;});
+  document.querySelector('#view-account').addEventListener('click',async()=>{
+    try {
+      const result=await fetchJson('/api/verification',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({mode:'view-account',userId:document.querySelector('#validation-account').value})});
+      cleanupConnection();sessionStorage.setItem('ffbVerificationToken',result.token);location.replace('/');
+    } catch(error) {document.querySelector('#validation-status').textContent=error.message;}
+  });
   document.querySelector('#start-account-validation').addEventListener('click',async()=>{
     const status=document.querySelector('#validation-status');
     if(!window.confirm('Sign out now to test the selected account? You will need its username and password. Validation practices will be stored separately.')) return;
