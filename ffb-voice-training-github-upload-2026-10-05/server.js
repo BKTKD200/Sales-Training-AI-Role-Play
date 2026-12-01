@@ -60,6 +60,10 @@ const server = createServer(async (req, res) => {
   try {
     const url = new URL(req.url || "/", `http://${req.headers.host}`);
     if (await accessGate(req, res, url)) return;
+    if (url.pathname === '/api/verification/practice' && req.method === 'POST') {
+      if(!req.accountPreview || !req.qa) return sendJson(res,{error:'Administrator account preview required.'},403);
+      return await handleEvaluate(req,res);
+    }
     if (url.pathname === '/api/verification' && req.method === 'POST') {
       if(req.verification || req.qa || req.user?.role !== 'admin') return sendJson(res,{error:'Full administrator access required.'},403);
       try { return sendJson(res,await verification.begin(req.user,await readJson(req),store)); }

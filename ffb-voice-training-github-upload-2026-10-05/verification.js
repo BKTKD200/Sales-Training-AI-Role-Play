@@ -18,11 +18,7 @@ export function createVerification({centers, brandByCenter, employeesByCenter}) 
         return {token,username:subject.username};
       }
       if(body.mode==='account') {
-        const subject=(await store.users()).find(user=>user.id===body.userId&&user.active);
-        if(!subject) throw new Error('Select an active account.');
-        const token=crypto.randomBytes(32).toString('hex');
-        sessions.set(token,{subjectId:subject.id,expires:Date.now()+2*60*60*1000});
-        return {token,username:subject.username};
+        throw new Error('Test practices require an authenticated administrator. Use View as selected account.');
       }
       if (!['admin','manager','trainer'].includes(body.role) || !centers.includes(body.center)) throw new Error('Select a role and configured center.');
       const employeeName = employeesByCenter[body.center]?.includes(body.employeeName) ? body.employeeName : 'Verification staff';
@@ -45,10 +41,6 @@ export function createVerification({centers, brandByCenter, employeesByCenter}) 
         if(!subject) throw new Error('The selected account is no longer active.');
         req.qa=true;req.accountPreview=true;
         return {id:subject.id,username:subject.username,role:subject.role,center:subject.center,employeeName:subject.employeeName,allowedCenters:subject.allowedCenters||[],mustChangePassword:false,qa:true};
-      }
-      if(entry?.subjectId && entry.subjectId===actor?.id) {
-        req.qa=true;
-        return {...actor,qa:true};
       }
       if (actor?.role !== 'admin' || !entry || entry.actorId !== actor.id) throw new Error('Verification session expired. Return to your admin account and start again.');
       req.verification = true;
