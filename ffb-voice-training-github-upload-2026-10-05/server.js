@@ -32,7 +32,7 @@ if(store.mode==='mysql') for(const user of await store.users()) {
 }
 const accountsEnabled = process.env.AUTH_MODE === "accounts";
 const verification = createVerification({centers,brandByCenter,employeesByCenter});
-const accessGate = accountsEnabled ? await createAccountGate({store, env:process.env,resolveUser:(req,user)=>verification.resolve(req,user)}) : createAccessGate({
+const accessGate = accountsEnabled ? await createAccountGate({store, env:process.env,resolveUser:(req,user)=>verification.resolve(req,user,store)}) : createAccessGate({
   password: process.env.APP_PASSWORD || "",
   production: process.env.NODE_ENV === "production",
   origin: process.env.APP_ORIGIN || "",
@@ -79,6 +79,7 @@ const server = createServer(async (req, res) => {
         brands: [...new Set(Object.keys(visibleRoster(req.user)).map(center=>brandByCenter[center]))],
         verification: Boolean(req.verification),
         qa: Boolean(req.qa),
+        accountPreview: Boolean(req.accountPreview),
         difficulties: ["Beginner", "Curve Balls"],
         callDirections: ["inbound", "outbound"],
         curveBallChallenges: Object.entries(curveBallChallenges).map(([id, value]) => ({
