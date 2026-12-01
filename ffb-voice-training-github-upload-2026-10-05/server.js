@@ -13,6 +13,7 @@ import { createStorage, recordFilename } from "./storage.js";
 import { createAccountGate, readBody } from "./accountAuth.js";
 import { handleAdmin } from "./adminApi.js";
 import { authorizedSetup, visibleRoster as rosterForUser, dashboardOptions } from "./accessPolicy.js";
+import { createVerification } from './verification.js';
 
 // Hostinger's LiteSpeed launcher requires this module synchronously.
 // Keep asynchronous database/auth initialization inside startup, not at module scope.
@@ -25,8 +26,13 @@ const storageRoot = path.resolve(process.env.DATA_DIR || path.join(__dirname, "d
 if(process.env.NODE_ENV==='production'&&process.env.STORAGE_MODE!=='mysql')throw new Error('Production requires STORAGE_MODE=mysql so updates retain training data.');
 if(process.env.AUTH_MODE&&!['shared','accounts'].includes(process.env.AUTH_MODE))throw new Error('AUTH_MODE must be shared or accounts.');
 const store = await createStorage(process.env, storageRoot);
+if(store.mode==='mysql') for(const user of await store.users()) {
+  const staff=employeesByCenter[user.center];
+  if(staff && user.employeeName && !staff.includes(user.employeeName)) staff.push(user.employeeName);
+}
 const accountsEnabled = process.env.AUTH_MODE === "accounts";
-const accessGate = accountsEnabled ? await createAccountGate({store, env:process.env}) : createAccessGate({
+const verification = createVerification({centers,brandByCenter,employeesByCenter});
+const accessGate = accountsEnabled ? await createAccountGate({store, env:process.env,resolveUser:(req,user)=>verification.resolve(req,user)}) : createAccessGate({
   password: process.env.APP_PASSWORD || "",
   production: process.env.NODE_ENV === "production",
   origin: process.env.APP_ORIGIN || "",
@@ -54,6 +60,11 @@ const server = createServer(async (req, res) => {
   try {
     const url = new URL(req.url || "/", `http://${req.headers.host}`);
     if (await accessGate(req, res, url)) return;
+    if (url.pathname === '/api/verification' && req.method === 'POST') {
+      if(req.verification || req.user?.role !== 'admin') return sendJson(res,{error:'Full administrator access required.'},403);
+      try { return sendJson(res,await verification.begin(req.user,await readJson(req),store)); }
+      catch(error) { return sendJson(res,{error:error.message},400); }
+    }
     if (await handleAdmin(req, res, url, store, employeesByCenter)) return;
     if (req.method === "GET" && url.pathname === "/api/login-mode") return sendJson(res,{mode:"shared"});
     if (req.method === "GET" && url.pathname === "/account") return await serveStatic("/account.html", res);
@@ -63,9 +74,10 @@ const server = createServer(async (req, res) => {
     if (req.method === "GET" && url.pathname === "/api/config") {
       return sendJson(res, {
         centers: Object.keys(visibleRoster(req.user)),
-        employeesByCenter: visibleRoster(req.user),
-        brandByCenter,
-        brands: Object.keys(brands),
+        employeesByCenter: Object.fromEntries(Object.entries(visibleRoster(req.user)).map(([center,staff])=>[center,req.verification ? [...new Set([...staff,req.user.employeeName||'Verification staff'])] : staff])),
+        brandByCenter: Object.fromEntries(Object.keys(visibleRoster(req.user)).map(center=>[center,brandByCenter[center]])),
+        brands: [...new Set(Object.keys(visibleRoster(req.user)).map(center=>brandByCenter[center]))],
+        verification: Boolean(req.verification),
         difficulties: ["Beginner", "Curve Balls"],
         callDirections: ["inbound", "outbound"],
         curveBallChallenges: Object.entries(curveBallChallenges).map(([id, value]) => ({
@@ -121,7 +133,7 @@ async function handleLiveSession(req, res) {
   requireApiKey();
 
   const body = await readJson(req);
-  const setup = normalizeSetup(authorizedSetup(body.setup || {}, req.user));
+  const setup = normalizeSetup(authorizedSetup(body.setup || {}, req.user),Boolean(req.verification));
   const offerSdp = String(body.sdp || "");
 
   if (!offerSdp.startsWith("v=")) {
@@ -179,13 +191,14 @@ async function handleLiveSession(req, res) {
 async function handleEvaluate(req, res) {
   const body = await readJson(req);
   let existing;
+  if(req.verification && body.recordId) return sendJson(res,{error:'Saved records cannot be reevaluated during verification.'},403);
   if (body.recordId) {
     if(typeof body.recordId !== 'string' || !/^[-a-zA-Z0-9._]{1,250}\.json$/.test(body.recordId))return sendJson(res,{error:'Invalid saved practice identifier.'},400);
     existing = (await store.listRecords('call', req.user, {ids:[body.recordId]})).find(record => record.filename === body.recordId);
     if (!existing) return sendJson(res, {error:'Saved practice was not found in your accessible history.'}, 404);
     if (existing.evaluationStatus !== 'pending') return sendJson(res, {report:existing.report,saved:{filename:existing.filename}});
   }
-  const setup = normalizeSetup(authorizedSetup(existing?.setup || body.setup || {}, req.user));
+  const setup = normalizeSetup(authorizedSetup(existing?.setup || body.setup || {}, req.user),Boolean(req.verification));
   const transcript = existing?.transcript || (Array.isArray(body.transcript) ? body.transcript : []);
   const transcriptText = transcriptToText(transcript);
 
@@ -194,7 +207,7 @@ async function handleEvaluate(req, res) {
   }
 
   const pending = existing || {setup,transcript,transcriptText,report:'',evaluationStatus:'pending',savedAt:new Date().toISOString(),recordedBy:req.user?.id||null};
-  const saved = existing ? {filename:existing.filename} : await saveSession(pending, req.user?.id);
+  const saved = req.verification ? null : (existing ? {filename:existing.filename} : await saveSession(pending, req.user?.id));
   try {
   requireApiKey();
   const instructions = buildEvaluatorInstructions({ setup, transcriptText });
@@ -223,22 +236,25 @@ async function handleEvaluate(req, res) {
   if (!report || report === 'No evaluator text was returned.' || extractScore(report) === null) throw new Error('No scored evaluation was returned. Your transcript is saved; retry evaluation from your dashboard.');
   const {filename, ...record} = pending;
   const outcome = extractAppointmentOutcome(report);
+  if(req.verification) return sendJson(res,{report,verification:true,saved:null});
   await store.updateRecord('call',saved.filename,{...record,report,evaluationStatus:'complete',appointmentOutcome:{...outcome,source:'report-section-v2'},dashboardSummary:{score:extractScore(report),appointmentSecured:outcome.secured,appointmentAttempted:outcome.attempted,mainOpportunity:extractMainOpportunity(report)}},req.user);
   sendJson(res, { report, saved });
   } catch (error) {
     console.error('Saved practice awaiting evaluation:', error.message);
+    if(req.verification) return sendJson(res,{verification:true,error:'Verification evaluation could not complete. Nothing was saved; you can run another test.'},502);
     sendJson(res,{saved,pending:true,error:'Your transcript is saved. Evaluation is pending; use Retry evaluation in your dashboard.'});
   }
 }
 
 async function handleSkillPractice(req, res) {
   const body = await readJson(req);
-  const setup = normalizeSetup(authorizedSetup(body.setup || {}, req.user));
+  const setup = normalizeSetup(authorizedSetup(body.setup || {}, req.user),Boolean(req.verification));
   const transcript = Array.isArray(body.transcript) ? body.transcript : [];
   if (setup.practiceMode !== "skill" || !setup.focusSkill) {
     return sendJson(res, { error: "Focused skill practice details are required." }, 400);
   }
   if (!transcriptToText(transcript).trim()) return sendJson(res,{error:'No transcript was captured, so the drill cannot be saved.'},400);
+  if(req.verification) return sendJson(res,{verification:true,saved:null});
 
   const saved = await saveSkillPractice({
     setup,
@@ -253,12 +269,15 @@ async function handleDashboard(url, res, user) {
   const sessions = savedSessions.filter(session => session.evaluationStatus !== 'pending');
   const skillPractices = await loadSavedSkillPractices(user);
   const filters = parseDashboardFilters(url);
+  const matchesBrand = session => !filters.brand || (brandByCenter[session.center] || session.brand) === filters.brand;
   const filtered = sessions.filter((session) => {
+    if (!matchesBrand(session)) return false;
     if (filters.centers.length && !filters.centers.includes(session.center)) return false;
     if (filters.employees.length && !filters.employees.includes(session.employeeName)) return false;
     return true;
   });
   const filteredSkillPractices = skillPractices.filter((practice) => {
+    if (!matchesBrand(practice)) return false;
     if (filters.centers.length && !filters.centers.includes(practice.center)) return false;
     if (filters.employees.length && !filters.employees.includes(practice.employeeName)) return false;
     return true;
@@ -268,7 +287,8 @@ async function handleDashboard(url, res, user) {
   const period2 = filterByDateRange(filtered, filters.period2Start, filters.period2End);
   const skillPeriod2 = filterByDateRange(filteredSkillPractices, filters.period2Start, filters.period2End);
   const options = dashboardOptions(user, employeesByCenter, [...sessions, ...skillPractices]);
-  const history = filterByDateRange(savedSessions.filter(session => (!filters.centers.length || filters.centers.includes(session.center)) && (!filters.employees.length || filters.employees.includes(session.employeeName))), filters.period2Start, filters.period2End).sort((a,b)=>new Date(b.savedAt)-new Date(a.savedAt)||a.id.localeCompare(b.id));
+  const brandCenters = options.centers.filter(center=>!filters.brand || brandByCenter[center]===filters.brand);
+  const history = filterByDateRange(savedSessions.filter(session => matchesBrand(session) && (!filters.centers.length || filters.centers.includes(session.center)) && (!filters.employees.length || filters.employees.includes(session.employeeName))), filters.period2Start, filters.period2End).sort((a,b)=>new Date(b.savedAt)-new Date(a.savedAt)||a.id.localeCompare(b.id));
   const requestedPage = Math.max(0,Math.floor(Number(url.searchParams.get('historyPage'))||0));
   const historyPage = Math.min(requestedPage,Math.max(0,Math.ceil(history.length/12)-1));
   const recentIds = history.slice(historyPage*12,historyPage*12+12).map(session=>session.id);
@@ -276,6 +296,7 @@ async function handleDashboard(url, res, user) {
 
   sendJson(res, {
     filters: {
+      brand: filters.brand,
       centers: filters.centers,
       employees: filters.employees,
       period1Start: filters.period1Start,
@@ -291,7 +312,7 @@ async function handleDashboard(url, res, user) {
     },
     tracking: buildTracking(period2),
     skillPractice: summarizeSkillPractice(skillPeriod2),
-    centers: summarizeByCenter(filtered, {...filters, centers: filters.centers.length ? filters.centers.filter(center => options.centers.includes(center)) : options.centers}),
+    centers: summarizeByCenter(filtered, {...filters, centers: filters.centers.length ? filters.centers.filter(center => brandCenters.includes(center)) : brandCenters}),
     employees: summarizeByEmployee(filtered, filters),
     history: {page:historyPage,total:history.length,hasMore:(historyPage+1)*12<history.length},
     recentSessions: recentIds.map(id=>recentSessions.find(session=>session.id===id)).filter(Boolean),
@@ -354,6 +375,7 @@ function parseDashboardFilters(url) {
   const period1Start = cleanDate(url.searchParams.get("period1Start")) || toDateInputValue(addDays(new Date(period1End), -30));
 
   return {
+    brand: String(url.searchParams.get('brand') || '').trim().toUpperCase(),
     centers: splitFilter(url.searchParams.get("centers")),
     employees: splitFilter(url.searchParams.get("employees")),
     period1Start,
@@ -592,7 +614,7 @@ function unique(values) {
   return [...new Set(values.filter(Boolean))].sort();
 }
 
-function normalizeSetup(raw) {
+function normalizeSetup(raw, verification = false) {
   const setup = {
     employeeName: clean(raw.employeeName),
     center: clean(raw.center),
@@ -607,7 +629,7 @@ function normalizeSetup(raw) {
   if (!setup.employeeName) throw new Error("Employee name is required.");
   if (!centers.includes(setup.center)) throw new Error("Choose a configured center.");
   setup.brand = clean(brandByCenter[setup.center] || raw.brand).toUpperCase();
-  if (employeesByCenter[setup.center]?.length && !employeesByCenter[setup.center].includes(setup.employeeName)) {
+  if (!verification && !employeesByCenter[setup.center]?.includes(setup.employeeName)) {
     throw new Error("Choose a configured employee for this center.");
   }
   if (!brands[setup.brand]) throw new Error("This center needs a configured brand.");
