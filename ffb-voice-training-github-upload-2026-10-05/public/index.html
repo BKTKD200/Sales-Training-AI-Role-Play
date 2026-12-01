@@ -41,8 +41,9 @@
           <p id="verification-status" role="status"></p>
           <hr>
           <h2>Validate an actual account</h2>
-          <p>Sign in with the selected account's credentials to test its full workflow. Validation records are saved separately and excluded from normal practice metrics.</p>
+          <p>View the selected account with its assigned permissions while preserving its password and first-login setup. Test records are saved separately and excluded from normal practice metrics. Credential sign-in can also be tested separately.</p>
           <label>Account to validate<select id="validation-account"></select></label>
+          <button id="view-account" type="button">View as selected account</button>
           <button id="start-account-validation" type="button">Sign out and validate selected account</button>
           <p id="validation-status" role="status"></p>
         </details>
@@ -363,6 +364,6 @@
       </section>
     </div>
 
-    <script type="module" src="/app.js?v=20261201-v43"></script>
+    <script type="module" src="/app.js?v=20261201-v44"></script>
   </body>
 </html>

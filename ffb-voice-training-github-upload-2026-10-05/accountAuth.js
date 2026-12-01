@@ -52,7 +52,7 @@ export async function createAccountGate({store,env,resolveUser}) {
     }
     if(!user){if(url.pathname.startsWith('/api/')||req.method!=='GET')json(res,401,{error:'Sign in to continue.'});else redirect(res,'/login');return true;}
     if (resolveUser) {
-      try { user = resolveUser(req,user); req.user=user; }
+      try { user = await resolveUser(req,user); req.user=user; }
       catch(error) { json(res,403,{error:error.message,code:'VERIFICATION_EXPIRED'});return true; }
     }
     if((req.verification||req.qa) && (url.pathname.startsWith('/api/admin/') || url.pathname.startsWith('/api/account/') || ['/admin','/admin.html','/admin.js'].includes(url.pathname))) { json(res,403,{error:'Account changes and exports are disabled during verification.'});return true; }
