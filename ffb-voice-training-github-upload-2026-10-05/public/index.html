@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>FFB Voice Role-Play Training</title>
-    <link rel="stylesheet" href="/styles.css?v=20261201-v41" />
+    <link rel="stylesheet" href="/styles.css?v=20261202-v47" />
   <link rel="icon" type="image/png" href="/favicon.png?v=20261006"></head>
   <body>
     <main class="app">
@@ -180,7 +180,7 @@
           <div>
             <p class="eyebrow">Dashboard</p>
             <h2>Practice performance</h2>
-            <p class="score-note">All scores are out of 10 points.</p>
+            <p class="score-note">All scores are out of 10 points.</p><p id="comparison-ranges" class="score-note"></p>
           </div>
           <span id="dashboard-status" class="dashboard-status">Loading</span>
         </div>
@@ -188,7 +188,7 @@
         <div class="dashboard-grid">
           <section class="metric-card">
             <span>Calls completed</span>
-            <strong id="metric-calls">-</strong>
+            <strong id="metric-calls">-</strong><small id="metric-calls-total"></small>
           </section>
           <section class="metric-card">
             <span>Avg score, time frame 1</span>
@@ -199,11 +199,11 @@
             <strong id="metric-score-2">-</strong>
           </section>
           <section class="metric-card">
-            <span>Improvement</span>
+            <span>Score change: time frame 2 − time frame 1</span>
             <strong id="metric-improvement">-</strong>
           </section>
           <section class="metric-card">
-            <span>Appointment secured rate</span>
+            <span>Role-play appointment secured rate</span>
             <strong id="metric-appointment-rate">-</strong>
             <small id="metric-appointment-detail"></small>
           </section>
@@ -224,19 +224,17 @@
         <div class="dashboard-section">
           <div class="transcript-head">
             <h2>Center comparison</h2>
-            <span>Against selected aggregate</span>
+            <span>TF1 = time frame 1 · TF2 = time frame 2</span>
           </div>
           <div class="table-wrap">
             <table>
               <thead>
                 <tr>
                   <th>Center</th>
-                  <th>Calls</th>
-                  <th>Avg score TF1</th>
-                  <th>Avg score TF2</th>
+                  <th>Calls TF1</th><th>Avg score TF1</th><th>Calls TF2</th><th>Avg score TF2</th>
                   <th>Improvement</th>
-                  <th>Vs aggregate</th>
-                  <th>Appointment rate</th>
+                  <th>Vs aggregate TF2</th>
+                  <th>Appointment rate TF1</th><th>Appointment rate TF2</th>
                 </tr>
               </thead>
               <tbody id="center-comparison"></tbody>
@@ -247,7 +245,7 @@
         <div class="dashboard-section">
           <div class="transcript-head">
             <h2>Employee summary</h2>
-            <span>Time frame 2</span>
+            <span>Both selected time frames</span>
           </div>
           <div class="table-wrap">
             <table>
@@ -255,9 +253,7 @@
                 <tr>
                   <th>Employee</th>
                   <th>Center</th>
-                  <th>Calls</th>
-                  <th>Avg score</th>
-                  <th>Appointment rate</th>
+                  <th>Calls TF1</th><th>Avg score TF1</th><th>Calls TF2</th><th>Avg score TF2</th><th>Score change</th><th>Appointment rate TF1</th><th>Appointment rate TF2</th>
                 </tr>
               </thead>
               <tbody id="employee-summary"></tbody>
@@ -268,7 +264,7 @@
         <div class="dashboard-section">
           <div class="transcript-head">
             <h2>Daily practice completions</h2>
-            <span>Time frame 2</span>
+            <span>Both selected time frames</span>
           </div>
           <ol id="daily-completions" class="tracking-list"></ol>
         </div>
@@ -276,7 +272,7 @@
         <div class="dashboard-section">
           <div class="transcript-head">
             <h2>Practice mix and score trend</h2>
-            <span>Time frame 2</span>
+            <span>Both selected time frames</span>
           </div>
           <div class="tracking-grid">
             <div>
@@ -293,7 +289,7 @@
         <div class="dashboard-section">
           <div class="transcript-head">
             <h2>Common coaching opportunities</h2>
-            <span>Most frequent main opportunity themes</span>
+            <span>Both selected time frames</span>
           </div>
           <ol id="common-opportunities" class="tracking-list coaching-opportunities"></ol>
         </div>
@@ -301,7 +297,7 @@
         <div class="dashboard-section">
           <div class="transcript-head">
             <h2>Focused skill drills</h2>
-            <span>Time frame 2</span>
+            <span>Both selected time frames</span>
           </div>
           <div class="tracking-grid">
             <div>
@@ -317,8 +313,8 @@
 
         <details class="dashboard-section dashboard-details">
           <summary>
-            <span>Recent completed practice calls</span>
-            <small>Most recent saved sessions in time frame 2</small>
+            <span>Completed practice calls — both time frames</span>
+            <small>All saved calls in either selected range, newest first; overlapping calls appear once</small>
           </summary>
           <ol id="recent-sessions" class="recent-sessions"></ol>
           <div class="recent-session-links">
@@ -355,6 +351,6 @@
       </section>
     </div>
 
-    <script type="module" src="/app.js?v=20261202-v46"></script>
+    <script type="module" src="/app.js?v=20261202-v47"></script>
   </body>
 </html>

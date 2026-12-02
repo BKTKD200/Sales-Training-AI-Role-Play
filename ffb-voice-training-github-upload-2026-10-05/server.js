@@ -290,10 +290,13 @@ async function handleDashboard(url, res, user) {
 
   const period1 = filterByDateRange(filtered, filters.period1Start, filters.period1End);
   const period2 = filterByDateRange(filtered, filters.period2Start, filters.period2End);
+  const combined = unionPeriods(filtered, filters);
+  const skillCombined = unionPeriods(filteredSkillPractices, filters);
+  const skillPeriod1 = filterByDateRange(filteredSkillPractices, filters.period1Start, filters.period1End);
   const skillPeriod2 = filterByDateRange(filteredSkillPractices, filters.period2Start, filters.period2End);
   const options = dashboardOptions(user, employeesByCenter, [...sessions, ...skillPractices]);
   const brandCenters = options.centers.filter(center=>!filters.brand || brandByCenter[center]===filters.brand);
-  const history = filterByDateRange(savedSessions.filter(session => matchesBrand(session) && (!filters.centers.length || filters.centers.includes(session.center)) && (!filters.employees.length || filters.employees.includes(session.employeeName))), filters.period2Start, filters.period2End).sort((a,b)=>new Date(b.savedAt)-new Date(a.savedAt)||a.id.localeCompare(b.id));
+  const history = unionPeriods(savedSessions.filter(session => matchesBrand(session) && (!filters.centers.length || filters.centers.includes(session.center)) && (!filters.employees.length || filters.employees.includes(session.employeeName))), filters).sort((a,b)=>new Date(b.savedAt)-new Date(a.savedAt)||a.id.localeCompare(b.id));
   const requestedPage = Math.max(0,Math.floor(Number(url.searchParams.get('historyPage'))||0));
   const historyPage = Math.min(requestedPage,Math.max(0,Math.ceil(history.length/12)-1));
   const recentIds = history.slice(historyPage*12,historyPage*12+12).map(session=>session.id);
@@ -313,14 +316,15 @@ async function handleDashboard(url, res, user) {
     aggregate: {
       period1: summarizeSessions(period1),
       period2: summarizeSessions(period2),
+      combined: summarizeSessions(combined),
       improvement: scoreDelta(period1, period2),
     },
-    tracking: buildTracking(period2),
-    skillPractice: summarizeSkillPractice(skillPeriod2),
+    tracking: buildTracking(combined),
+    skillPractice: {...summarizeSkillPractice(skillCombined),period1:summarizeSkillPractice(skillPeriod1),period2:summarizeSkillPractice(skillPeriod2)},
     centers: summarizeByCenter(filtered, {...filters, centers: filters.centers.length ? filters.centers.filter(center => brandCenters.includes(center)) : brandCenters}),
     employees: summarizeByEmployee(filtered, filters),
     history: {page:historyPage,total:history.length,hasMore:(historyPage+1)*12<history.length},
-    recentSessions: recentIds.map(id=>recentSessions.find(session=>session.id===id)).filter(Boolean),
+    recentSessions: recentIds.map(id=>recentSessions.find(session=>session.id===id)).filter(Boolean).map(session=>({...session,timeframes:periodMembership(session,filters)})),
   });
 }
 
@@ -406,6 +410,17 @@ function filterByDateRange(sessions, start, end) {
   });
 }
 
+function periodMembership(session, filters) {
+  const date=new Date(session.savedAt);
+  if(!Number.isFinite(date.getTime()))return [];
+  const day=toDateInputValue(date);
+  return [...(day>=filters.period1Start&&day<=filters.period1End?[1]:[]),...(day>=filters.period2Start&&day<=filters.period2End?[2]:[])];
+}
+
+function unionPeriods(sessions, filters) {
+  return sessions.filter(session=>periodMembership(session,filters).length>0);
+}
+
 function summarizeByCenter(sessions, filters) {
   const selectedCenters = filters.centers.length ? filters.centers : [...new Set(sessions.map((session) => session.center))].sort();
   return selectedCenters.map((center) => {
@@ -422,9 +437,8 @@ function summarizeByCenter(sessions, filters) {
 }
 
 function summarizeByEmployee(sessions, filters) {
-  const period2 = filterByDateRange(sessions, filters.period2Start, filters.period2End);
   const byEmployee = new Map();
-  for (const session of period2) {
+  for (const session of unionPeriods(sessions,filters)) {
     const key = JSON.stringify([session.center, session.employeeName]);
     if (!byEmployee.has(key)) byEmployee.set(key, []);
     byEmployee.get(key).push(session);
@@ -433,7 +447,10 @@ function summarizeByEmployee(sessions, filters) {
     .map(([, employeeSessions]) => ({
       employeeName: employeeSessions[0].employeeName,
       center: mostCommon(employeeSessions.map((session) => session.center)),
-      summary: summarizeSessions(employeeSessions),
+      summary: summarizeSessions(filterByDateRange(employeeSessions,filters.period2Start,filters.period2End)),
+      period1: summarizeSessions(filterByDateRange(employeeSessions,filters.period1Start,filters.period1End)),
+      period2: summarizeSessions(filterByDateRange(employeeSessions,filters.period2Start,filters.period2End)),
+      improvement: scoreDelta(filterByDateRange(employeeSessions,filters.period1Start,filters.period1End),filterByDateRange(employeeSessions,filters.period2Start,filters.period2End)),
     }))
     .sort((a, b) => b.summary.callsCompleted - a.summary.callsCompleted || a.employeeName.localeCompare(b.employeeName));
 }

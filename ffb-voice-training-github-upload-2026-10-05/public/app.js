@@ -348,68 +348,38 @@ function renderCheckList(container, options, selected, name) {
   }).join("");
 }
 
+function renderPeriodMetric(element, first, second, format) {
+  element.classList.add('period-pair');
+  element.innerHTML=`<span><small>Time frame 1</small><span>${escapeHtml(format(first))}</span></span><span><small>Time frame 2</small><span>${escapeHtml(format(second))}</span></span>`;
+}
+
 function renderDashboard(dashboard) {
-  const period2 = dashboard.aggregate.period2;
-  els.metricCalls.textContent = formatNumber(period2.callsCompleted);
-  els.metricScore1.textContent = formatScore(dashboard.aggregate.period1.avgScore);
-  els.metricScore2.textContent = formatScore(period2.avgScore);
-  els.metricImprovement.textContent = formatDelta(dashboard.aggregate.improvement);
-  els.metricAppointmentRate.textContent = formatPercent(period2.appointmentSecuredRate);
-  els.metricAppointmentRate.title = `${period2.appointmentsSecured} booked / ${period2.appointmentOutcomesKnown} known outcomes; ${period2.appointmentOutcomesUnknown} need review. Based on role-play appointments, not attendance.`;
-  els.metricAppointmentDetail.textContent = `${period2.appointmentsSecured} booked / ${period2.appointmentOutcomesKnown} classified${period2.appointmentOutcomesUnknown ? `; ${period2.appointmentOutcomesUnknown} need review` : ''}`;
-  els.metricAppointmentAttemptRate.textContent = formatPercent(period2.appointmentAttemptedRate);
-  els.metricEmployees.textContent = formatNumber(period2.activeEmployees);
-  els.metricSkillPractices.textContent = formatNumber(dashboard.skillPractice?.completed || 0);
-  state.historyPage = dashboard.history.page;
-  els.historyPrevious.disabled = dashboard.history.page === 0;
-  els.historyNext.disabled = !dashboard.history.hasMore;
-  els.historyPage.textContent = dashboard.history.total ? `Page ${dashboard.history.page+1} of ${Math.ceil(dashboard.history.total/12)} · ${dashboard.history.total} saved calls` : 'No saved calls in time frame 2';
-
-  els.centerComparison.innerHTML = dashboard.centers.length
-    ? dashboard.centers.map((row) => {
-      const vsAggregate = row.period2.avgScore === null || period2.avgScore === null ? null : round(row.period2.avgScore - period2.avgScore);
-      return `
-        <tr>
-          <td>${escapeHtml(row.center)}</td>
-          <td>${formatNumber(row.period2.callsCompleted)}</td>
-          <td>${formatScore(row.period1.avgScore)}</td>
-          <td>${formatScore(row.period2.avgScore)}</td>
-          <td>${formatDelta(row.improvement)}</td>
-          <td>${formatDelta(vsAggregate)}</td>
-          <td>${formatPercent(row.period2.appointmentSecuredRate)}${row.period2.appointmentOutcomesUnknown ? `<small> · ${row.period2.appointmentOutcomesUnknown} need review</small>` : ''}</td>
-        </tr>
-      `;
-    }).join("")
-    : emptyRow(7, "No completed practice calls match these filters.");
-
-  els.employeeSummary.innerHTML = dashboard.employees.length
-    ? dashboard.employees.map((row) => `
-      <tr>
-        <td>${escapeHtml(row.employeeName)}</td>
-        <td>${escapeHtml(row.center)}</td>
-        <td>${formatNumber(row.summary.callsCompleted)}</td>
-        <td>${formatScore(row.summary.avgScore)}</td>
-        <td>${formatPercent(row.summary.appointmentSecuredRate)}${row.summary.appointmentOutcomesUnknown ? `<small> · ${row.summary.appointmentOutcomesUnknown} need review</small>` : ''}</td>
-      </tr>
-    `).join("")
-    : emptyRow(5, "No employees have calls in time frame 2.");
-
-  els.recentSessions.innerHTML = dashboard.recentSessions.length
-    ? dashboard.recentSessions.map(renderRecentSession).join("")
-    : `<li class="empty-state">No saved sessions yet.</li>`;
-
-  els.dailyCompletions.innerHTML = renderTrackingList(
-    dashboard.tracking.dailyCompletions.map((item) => ({ label: formatDateOnly(item.date), value: item.count })),
-    "No completed calls in time frame 2."
-  );
-  els.difficultyMix.innerHTML = renderTrackingList(dashboard.tracking.difficultyMix, "No difficulty data yet.");
-  els.scoreTrend.innerHTML = renderTrackingList(
-    dashboard.tracking.scoreTrend.map((item) => ({ label: formatDateOnly(item.date), value: formatScore(item.avgScore) })),
-    "No scored calls in time frame 2."
-  );
-  els.commonOpportunities.innerHTML = renderCoachingOpportunities(dashboard.tracking.commonOpportunities, "No coaching themes yet.");
-  els.skillsPracticed.innerHTML = renderSkillPracticeList(dashboard.skillPractice?.skillsPracticed || [], "No focused skill drills yet.");
-  els.recentSkillPractices.innerHTML = renderRecentSkillPractices(dashboard.skillPractice?.recentPractices || []);
+  const period1=dashboard.aggregate.period1,period2=dashboard.aggregate.period2;
+  renderPeriodMetric(els.metricCalls,period1.callsCompleted,period2.callsCompleted,formatNumber);
+  document.querySelector('#metric-calls-total').textContent=`${formatNumber(dashboard.aggregate.combined?.callsCompleted ?? dashboard.history.total)} unique completed calls across both periods`;
+  document.querySelector('#comparison-ranges').textContent=`Time frame 1: ${formatDateOnly(dashboard.filters.period1Start)}–${formatDateOnly(dashboard.filters.period1End)} · Time frame 2: ${formatDateOnly(dashboard.filters.period2Start)}–${formatDateOnly(dashboard.filters.period2End)} · Eastern`;
+  els.metricScore1.textContent=formatScore(period1.avgScore);els.metricScore2.textContent=formatScore(period2.avgScore);
+  els.metricImprovement.textContent=formatDelta(dashboard.aggregate.improvement);
+  renderPeriodMetric(els.metricAppointmentRate,period1.appointmentSecuredRate,period2.appointmentSecuredRate,formatPercent);
+  els.metricAppointmentRate.title='Appointments agreed during the role-play; not attendance at a real visit.';
+  els.metricAppointmentDetail.textContent=`TF1: ${period1.appointmentsSecured} booked / ${period1.appointmentOutcomesKnown} classified; ${period1.appointmentOutcomesUnknown} need review. TF2: ${period2.appointmentsSecured} booked / ${period2.appointmentOutcomesKnown} classified; ${period2.appointmentOutcomesUnknown} need review.`;
+  renderPeriodMetric(els.metricAppointmentAttemptRate,period1.appointmentAttemptedRate,period2.appointmentAttemptedRate,formatPercent);
+  renderPeriodMetric(els.metricEmployees,period1.activeEmployees,period2.activeEmployees,formatNumber);
+  renderPeriodMetric(els.metricSkillPractices,dashboard.skillPractice?.period1?.completed||0,dashboard.skillPractice?.period2?.completed||0,formatNumber);
+  state.historyPage=dashboard.history.page;els.historyPrevious.disabled=dashboard.history.page===0;els.historyNext.disabled=!dashboard.history.hasMore;
+  els.historyPage.textContent=dashboard.history.total?`Page ${dashboard.history.page+1} of ${Math.ceil(dashboard.history.total/12)} · ${dashboard.history.total} unique saved calls across both periods`:'No saved calls in either selected time frame';
+  els.centerComparison.innerHTML=dashboard.centers.length?dashboard.centers.map(row=>{
+    const vs=row.period2.avgScore===null||period2.avgScore===null?null:round(row.period2.avgScore-period2.avgScore);
+    return `<tr><td>${escapeHtml(row.center)}</td><td>${formatNumber(row.period1.callsCompleted)}</td><td>${formatScore(row.period1.avgScore)}</td><td>${formatNumber(row.period2.callsCompleted)}</td><td>${formatScore(row.period2.avgScore)}</td><td>${formatDelta(row.improvement)}</td><td>${formatDelta(vs)}</td><td>${formatPercent(row.period1.appointmentSecuredRate)}</td><td>${formatPercent(row.period2.appointmentSecuredRate)}</td></tr>`;
+  }).join(''):emptyRow(9,'No completed practice calls match these filters.');
+  els.employeeSummary.innerHTML=dashboard.employees.length?dashboard.employees.map(row=>`<tr><td>${escapeHtml(row.employeeName)}</td><td>${escapeHtml(row.center)}</td><td>${formatNumber(row.period1.callsCompleted)}</td><td>${formatScore(row.period1.avgScore)}</td><td>${formatNumber(row.period2.callsCompleted)}</td><td>${formatScore(row.period2.avgScore)}</td><td>${formatDelta(row.improvement)}</td><td>${formatPercent(row.period1.appointmentSecuredRate)}</td><td>${formatPercent(row.period2.appointmentSecuredRate)}</td></tr>`).join(''):emptyRow(9,'No employees have calls in either selected time frame.');
+  els.recentSessions.innerHTML=dashboard.recentSessions.length?dashboard.recentSessions.map(renderRecentSession).join(''):'<li class="empty-state">No saved calls in either selected time frame.</li>';
+  els.dailyCompletions.innerHTML=renderTrackingList(dashboard.tracking.dailyCompletions.map(item=>({label:formatDateOnly(item.date),value:item.count})),'No completed calls in either selected time frame.');
+  els.difficultyMix.innerHTML=renderTrackingList(dashboard.tracking.difficultyMix,'No difficulty data yet.');
+  els.scoreTrend.innerHTML=renderTrackingList(dashboard.tracking.scoreTrend.map(item=>({label:formatDateOnly(item.date),value:formatScore(item.avgScore)})),'No scored calls in either selected time frame.');
+  els.commonOpportunities.innerHTML=renderCoachingOpportunities(dashboard.tracking.commonOpportunities,'No coaching themes yet.');
+  els.skillsPracticed.innerHTML=renderSkillPracticeList(dashboard.skillPractice?.skillsPracticed||[],'No focused skill drills yet.');
+  els.recentSkillPractices.innerHTML=renderRecentSkillPractices(dashboard.skillPractice?.recentPractices||[]);
 }
 
 function renderTrackingList(items, emptyText) {
@@ -519,6 +489,7 @@ function renderRecentSession(session, index) {
       <details class="recent-session-detail">
         <summary>
           <strong>${escapeHtml(session.employeeName)}</strong>
+          <small class="period-badge">${(session.timeframes||[]).map(period=>`Time frame ${period}`).join(" + ")}</small>
           <span>${escapeHtml(session.center)} · ${formatDateTime(session.savedAt)}${session.evaluationStatus === 'pending' ? ' · Evaluation pending' : ''}</span>
         </summary>
         <div class="recent-session-links">
