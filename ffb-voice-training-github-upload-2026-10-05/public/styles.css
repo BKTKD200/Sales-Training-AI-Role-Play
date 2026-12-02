@@ -1115,3 +1115,11 @@ td {
 #verification-tools select { margin-top: 6px; background: #fff; color: #171717; }
 #verification-tools button { width: 100%; margin-top: 12px; background: #d71920; color: #fff; border-color: #d71920; white-space: normal; }
 [hidden] { display: none !important; }
+
+/* Clearly paired reporting periods; history uses the union of both ranges. */
+.metric-card .period-pair { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+.period-pair > span { display:grid; gap:4px; }
+.metric-card .period-pair > span > span { font-size:24px; line-height:1.2; color:#171717; }
+.metric-card .period-pair small { font-size:11px; line-height:1.4; font-weight:600; color:#555; text-transform:none; }
+.period-badge { display:inline-block; color:#a80f24; font-size:12px; font-weight:700; }
+#comparison-ranges { font-size:12px; line-height:1.6; }
