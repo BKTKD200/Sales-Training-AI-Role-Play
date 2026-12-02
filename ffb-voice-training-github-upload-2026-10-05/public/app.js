@@ -288,31 +288,26 @@ function renderDashboardCenterOptions(selected = '') {
 }
 
 function setupVerificationTools() {
-  const active=Boolean(state.config.verification||state.config.qa);
+  const active=Boolean(state.config.verification);
   document.querySelector('#verification-banner').hidden=!active;
   document.querySelector('#verification-tools').hidden=active||state.user?.role!=='admin';
-  if(state.config.qa) {
-    document.querySelector('#verification-banner strong').textContent=state.config.accountPreview?'Admin account preview — separate test records':'Account validation — separate test records';
-    document.querySelector('#verification-banner p').textContent=state.config.accountPreview?'You are viewing '+state.user.username+' with this account’s assigned permissions. Passwords and first-login setup are unchanged. This view shows test records only; saves are excluded from normal practice history, scores, appointments, and targets.':'You are signed into the actual account. This view shows validation records only. Tests use the normal saving and dashboard workflow but are excluded from regular practice history, scores, appointments, and targets.';
-    document.querySelector('#exit-verification').textContent='Exit account validation';
+  if(active) {
+    document.querySelector('#verification-banner strong').textContent='Admin account preview — '+state.user.username;
+    document.querySelector('#verification-banner p').textContent='Showing this account’s normal history and assigned access. Audio checks are never saved or counted. Passwords and first-login setup are unchanged.';
   }
   document.querySelector('#exit-verification').addEventListener('click',()=>{cleanupConnection();sessionStorage.removeItem('ffbVerificationToken');location.replace('/');});
-  const saveTest=document.querySelector('#save-dashboard-test'),testStatus=document.querySelector('#dashboard-test-status');
-  saveTest.hidden=!state.config.accountPreview;
-  if(state.config.accountPreview) saveTest.addEventListener('click',async()=>{
-    if(state.pc){testStatus.textContent='Finish the active voice session first.';return;}
-    saveTest.disabled=true;testStatus.textContent='Evaluating and saving a separate test record…';
-    try{
-      const setup={...setupFromForm(),center:state.user.center,employeeName:state.user.employeeName};
-      const transcript=[{speaker:'representative',text:'ADMIN VALIDATION ONLY. This is a synthetic dashboard save test, not a staff practice. Thank you for calling '+setup.brand+'. What brings you in today?'},{speaker:'prospect',text:'I want to build strength and exercise consistently. Evenings work best.'},{speaker:'representative',text:'We can help with coaching and a consistent routine. Would tomorrow at 6 PM work for an introductory visit?'},{speaker:'prospect',text:'Yes, tomorrow at 6 PM works.'},{speaker:'representative',text:'You are booked for tomorrow at 6 PM. We look forward to meeting you.'}];
-      const result=await fetchJson('/api/verification/practice',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({setup,transcript})});
-      if(!result.saved?.filename)throw new Error('No saved record was returned.');
-      if(result.report)renderReport(result.report);
-      testStatus.textContent=result.pending?'Test transcript saved separately; evaluation pending. Retry from the test dashboard.':'Test record saved separately. Open Dashboard to verify the updated count and report.';
-      await loadDashboard();
-    }catch(error){testStatus.textContent=error.message;}finally{saveTest.disabled=false;}
+  document.querySelector('#check-account-audio').addEventListener('click',async()=>{
+    if(!active||state.pc)return;
+    switchTab('practice');
+    if(state.user.center && state.config.centers.includes(state.user.center)) {
+      els.brand.value=state.config.brandByCenter[state.user.center];renderCenterOptions(state.user.center);
+      els.center.value=state.user.center;renderEmployeeOptions();els.employeeName.value=state.user.employeeName||'';
+    }
+    updateSetupPreview();
+    if(!state.setup.center||!state.setup.employeeName){setStatus('Select a center and employee','Choose the account setup for this unsaved audio check.');return;}
+    await startRoleplay({preventDefault(){}});
   });
-  if(active||state.user?.role!=='admin') return;
+  if(active||state.user?.role!=='admin')return;
   fetchJson('/api/admin/users').then(payload=>{
     document.querySelector('#validation-account').innerHTML=payload.users.filter(user=>user.active).map(user=>`<option value="${escapeHtml(user.id)}">${escapeHtml(user.username)} — ${escapeHtml(user.role)}${user.center?' · '+escapeHtml(user.center):''}</option>`).join('');
   }).catch(error=>{document.querySelector('#validation-status').textContent=error.message;});
@@ -320,17 +315,7 @@ function setupVerificationTools() {
     try {
       const result=await fetchJson('/api/verification',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({mode:'view-account',userId:document.querySelector('#validation-account').value})});
       cleanupConnection();sessionStorage.setItem('ffbVerificationToken',result.token);location.replace('/');
-    } catch(error) {document.querySelector('#validation-status').textContent=error.message;}
-  });
-  const brand=document.querySelector('#verification-brand'), center=document.querySelector('#verification-center'), staff=document.querySelector('#verification-staff');
-  const renderStaff=()=>{staff.innerHTML=['Verification staff',...(state.config.employeesByCenter[center.value]||[])].map(name=>`<option>${escapeHtml(name)}</option>`).join('');};
-  const renderCenters=()=>{center.innerHTML=state.config.centers.filter(name=>state.config.brandByCenter[name]===brand.value).map(name=>`<option>${escapeHtml(name)}</option>`).join('');renderStaff();};
-  brand.addEventListener('change',renderCenters);center.addEventListener('change',renderStaff);renderCenters();
-  document.querySelector('#start-verification').addEventListener('click',async()=>{
-    const status=document.querySelector('#verification-status');
-    try { const result=await fetchJson('/api/verification',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({role:document.querySelector('#verification-role').value,center:center.value,employeeName:staff.value})});
-      cleanupConnection();sessionStorage.setItem('ffbVerificationToken',result.token);location.replace('/');
-    } catch(error) {status.textContent=error.message;}
+    }catch(error){document.querySelector('#validation-status').textContent=error.message;}
   });
 }
 
@@ -730,7 +715,7 @@ async function beginRoleplay() {
   } else {
     renderSkillPracticeBanner(null);
   }
-  els.endButton.textContent = state.setup?.practiceMode === "skill" ? "End skill practice" : "End and evaluate";
+  els.endButton.textContent = state.config.verification ? "End audio check" : state.setup?.practiceMode === "skill" ? "End skill practice" : "End and evaluate";
   renderMeta(state.setup);
   setBusy(true, "Checking setup");
 
@@ -868,6 +853,7 @@ function appendTranscript(speaker, delta) {
 }
 
 async function endAndEvaluate() {
+  if(state.config.verification){resetSessionUi();prepareForNextPractice();els.saveStatus.textContent="Audio check complete — nothing saved or counted";setStatus("Audio check ended","Normal practice history and metrics are unchanged.");return;}
   els.cancelSessionButton.disabled = true;
   if (state.setup?.practiceMode === "skill") {
     endSkillPractice();

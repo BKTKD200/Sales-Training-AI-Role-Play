@@ -26,24 +26,14 @@
         </form>
         <p id="signed-in-user" hidden></p>
         <section id="verification-banner" class="verification-notice" hidden aria-label="Verification mode">
-          <strong>Verification mode — nothing saved</strong>
-          <p>Voice tests and evaluation previews do not count toward practice history, scores, appointments, or targets. Account changes are disabled.</p>
-          <button id="save-dashboard-test" type="button" hidden>Run dashboard save test</button>
-          <p id="dashboard-test-status" role="status"></p>
+          <strong>Admin account preview</strong>
+          <p>Showing this account’s normal history and assigned access. Audio checks are not saved or counted. Passwords and account settings are unchanged.</p>
+          <button id="check-account-audio" type="button">Check audio — nothing saved</button>
           <button id="exit-verification" type="button">Return to my admin account</button>
         </section>
         <details id="verification-tools" hidden>
           <summary>Verify access and voice</summary>
-          <p>Preview an access level without creating an account. Test practices are never saved.</p>
-          <label>Preview brand<select id="verification-brand"><option>MAX</option><option>FXB</option></select></label>
-          <label>Preview center<select id="verification-center"></select></label>
-          <label>Preview staff<select id="verification-staff"></select></label>
-          <label>Preview access<select id="verification-role"><option value="trainer">Trainer — personal history</option><option value="manager">Manager — selected center</option><option value="admin">Admin — all brands and centers</option></select></label>
-          <button id="start-verification" type="button">Open verification preview</button>
-          <p id="verification-status" role="status"></p>
-          <hr>
-          <h2>Validate an actual account</h2>
-          <p>View the selected account with its assigned permissions while preserving its password and first-login setup. Only authenticated administrators can run tests; test records are saved separately and excluded from normal practice metrics.</p>
+          <p>View an account’s normal data and assigned permissions without changing its password or first-login setup. Audio checks are available only to administrators and never saved.</p>
           <label>Account to validate<select id="validation-account"></select></label>
           <button id="view-account" type="button">View as selected account</button>
           <p id="validation-status" role="status"></p>
@@ -365,6 +355,6 @@
       </section>
     </div>
 
-    <script type="module" src="/app.js?v=20261201-v45"></script>
+    <script type="module" src="/app.js?v=20261202-v46"></script>
   </body>
 </html>
