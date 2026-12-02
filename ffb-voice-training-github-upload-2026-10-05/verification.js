@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 
-// Ephemeral previews never change credentials. Saved QA records stay separate.
+// Admin-bound previews read normal scoped history; all practice writes are suppressed.
 export function createVerification({centers, brandByCenter, employeesByCenter}) {
   const sessions = new Map();
   function prune() { for (const [key, value] of sessions) if (value.expires <= Date.now()) sessions.delete(key); }
@@ -39,8 +39,8 @@ export function createVerification({centers, brandByCenter, employeesByCenter}) 
         if(actor?.role!=='admin'||entry.actorId!==actor.id) throw new Error('Administrator account preview expired.');
         const subject=(await store.users()).find(user=>user.id===entry.viewSubjectId&&user.active);
         if(!subject) throw new Error('The selected account is no longer active.');
-        req.qa=true;req.accountPreview=true;
-        return {id:subject.id,username:subject.username,role:subject.role,center:subject.center,employeeName:subject.employeeName,allowedCenters:subject.allowedCenters||[],mustChangePassword:false,qa:true};
+        req.verification=true;req.accountPreview=true;
+        return {id:subject.id,username:subject.username,role:subject.role,center:subject.center,employeeName:subject.employeeName,allowedCenters:subject.allowedCenters||[],mustChangePassword:false};
       }
       if (actor?.role !== 'admin' || !entry || entry.actorId !== actor.id) throw new Error('Verification session expired. Return to your admin account and start again.');
       req.verification = true;
