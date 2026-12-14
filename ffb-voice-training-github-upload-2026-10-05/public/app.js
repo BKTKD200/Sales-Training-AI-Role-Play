@@ -353,6 +353,38 @@ function renderPeriodMetric(element, first, second, format) {
   element.innerHTML=`<span><small>Time frame 1</small><span>${escapeHtml(format(first))}</span></span><span><small>Time frame 2</small><span>${escapeHtml(format(second))}</span></span>`;
 }
 
+function renderCenterComparison(rows, aggregateScore, brandByCenter) {
+  if (!rows.length) return emptyRow(9,'No completed practice calls match these filters.');
+  const groups = new Map(['MAX','FXB','Corporate','Other'].map(group=>[group,[]]));
+  for (const row of rows) {
+    const group = ['HQ','Test'].includes(row.center) ? 'Corporate' : brandByCenter[row.center];
+    groups.get(groups.has(group) ? group : 'Other').push(row);
+  }
+  return [...groups].filter(([,centers])=>centers.length).map(([group,centers])=>
+    `<tr class="center-group-row"><th colspan="9" scope="rowgroup">${escapeHtml(group)}</th></tr>`+
+    centers.slice().sort((a,b)=>a.center.localeCompare(b.center)).map(row=>{
+      const vs=row.period2.avgScore===null||aggregateScore===null?null:round(row.period2.avgScore-aggregateScore);
+      return `<tr><td>${escapeHtml(row.center)}</td><td>${formatNumber(row.period1.callsCompleted)}</td><td>${formatScore(row.period1.avgScore)}</td><td>${formatNumber(row.period2.callsCompleted)}</td><td>${formatScore(row.period2.avgScore)}</td><td>${formatDelta(row.improvement)}</td><td>${formatDelta(vs)}</td><td>${formatPercent(row.period1.appointmentSecuredRate)}</td><td>${formatPercent(row.period2.appointmentSecuredRate)}</td></tr>`;
+    }).join('')
+  ).join('');
+}
+
+function newestDatesFirst(items) {
+  return items.slice().sort((a,b)=>b.date.localeCompare(a.date));
+}
+
+function renderDateHistory(items, formatValue, emptyText) {
+  const sorted = newestDatesFirst(items);
+  if (!sorted.length) return renderTrackingList([],emptyText);
+  const cutoff = new Date(`${sorted[0].date}T12:00:00Z`);
+  cutoff.setUTCDate(cutoff.getUTCDate()-29);
+  const cutoffDay = cutoff.toISOString().slice(0,10);
+  const recent = sorted.filter(item=>item.date>=cutoffDay);
+  const older = sorted.filter(item=>item.date<cutoffDay);
+  const render = rows=>renderTrackingList(rows.map(item=>({label:formatDateOnly(item.date),value:formatValue(item)})),emptyText);
+  return render(recent)+(older.length?`<li class="date-history"><details><summary>Expand older dates (${older.length})</summary><ol class="tracking-list">${render(older)}</ol></details></li>`:'');
+}
+
 function renderDashboard(dashboard) {
   const period1=dashboard.aggregate.period1,period2=dashboard.aggregate.period2;
   renderPeriodMetric(els.metricCalls,period1.callsCompleted,period2.callsCompleted,formatNumber);
@@ -368,15 +400,12 @@ function renderDashboard(dashboard) {
   renderPeriodMetric(els.metricSkillPractices,dashboard.skillPractice?.period1?.completed||0,dashboard.skillPractice?.period2?.completed||0,formatNumber);
   state.historyPage=dashboard.history.page;els.historyPrevious.disabled=dashboard.history.page===0;els.historyNext.disabled=!dashboard.history.hasMore;
   els.historyPage.textContent=dashboard.history.total?`Page ${dashboard.history.page+1} of ${Math.ceil(dashboard.history.total/12)} · ${dashboard.history.total} unique saved calls across both periods`:'No saved calls in either selected time frame';
-  els.centerComparison.innerHTML=dashboard.centers.length?dashboard.centers.map(row=>{
-    const vs=row.period2.avgScore===null||period2.avgScore===null?null:round(row.period2.avgScore-period2.avgScore);
-    return `<tr><td>${escapeHtml(row.center)}</td><td>${formatNumber(row.period1.callsCompleted)}</td><td>${formatScore(row.period1.avgScore)}</td><td>${formatNumber(row.period2.callsCompleted)}</td><td>${formatScore(row.period2.avgScore)}</td><td>${formatDelta(row.improvement)}</td><td>${formatDelta(vs)}</td><td>${formatPercent(row.period1.appointmentSecuredRate)}</td><td>${formatPercent(row.period2.appointmentSecuredRate)}</td></tr>`;
-  }).join(''):emptyRow(9,'No completed practice calls match these filters.');
+  els.centerComparison.innerHTML=renderCenterComparison(dashboard.centers,period2.avgScore,state.config.brandByCenter);
   els.employeeSummary.innerHTML=dashboard.employees.length?dashboard.employees.map(row=>`<tr><td>${escapeHtml(row.employeeName)}</td><td>${escapeHtml(row.center)}</td><td>${formatNumber(row.period1.callsCompleted)}</td><td>${formatScore(row.period1.avgScore)}</td><td>${formatNumber(row.period2.callsCompleted)}</td><td>${formatScore(row.period2.avgScore)}</td><td>${formatDelta(row.improvement)}</td><td>${formatPercent(row.period1.appointmentSecuredRate)}</td><td>${formatPercent(row.period2.appointmentSecuredRate)}</td></tr>`).join(''):emptyRow(9,'No employees have calls in either selected time frame.');
   els.recentSessions.innerHTML=dashboard.recentSessions.length?dashboard.recentSessions.map(renderRecentSession).join(''):'<li class="empty-state">No saved calls in either selected time frame.</li>';
-  els.dailyCompletions.innerHTML=renderTrackingList(dashboard.tracking.dailyCompletions.map(item=>({label:formatDateOnly(item.date),value:item.count})),'No completed calls in either selected time frame.');
+  els.dailyCompletions.innerHTML=renderDateHistory(dashboard.tracking.dailyCompletions,item=>item.count,'No completed calls in either selected time frame.');
   els.difficultyMix.innerHTML=renderTrackingList(dashboard.tracking.difficultyMix,'No difficulty data yet.');
-  els.scoreTrend.innerHTML=renderTrackingList(dashboard.tracking.scoreTrend.map(item=>({label:formatDateOnly(item.date),value:formatScore(item.avgScore)})),'No scored calls in either selected time frame.');
+  els.scoreTrend.innerHTML=renderDateHistory(dashboard.tracking.scoreTrend,item=>formatScore(item.avgScore),'No scored calls in either selected time frame.');
   els.commonOpportunities.innerHTML=renderCoachingOpportunities(dashboard.tracking.commonOpportunities,'No coaching themes yet.');
   els.skillsPracticed.innerHTML=renderSkillPracticeList(dashboard.skillPractice?.skillsPracticed||[],'No focused skill drills yet.');
   els.recentSkillPractices.innerHTML=renderRecentSkillPractices(dashboard.skillPractice?.recentPractices||[]);

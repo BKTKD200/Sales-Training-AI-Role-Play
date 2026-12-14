@@ -1123,3 +1123,7 @@ td {
 .metric-card .period-pair small { font-size:11px; line-height:1.4; font-weight:600; color:#555; text-transform:none; }
 .period-badge { display:inline-block; color:#a80f24; font-size:12px; font-weight:700; }
 #comparison-ranges { font-size:12px; line-height:1.6; }
+.center-group-row th { background:#171717; color:#fff; border-left:4px solid #d71920; padding:12px 14px; text-align:left; font-size:13px; letter-spacing:0.04em; }
+.tracking-list > li.date-history { display:block; padding:12px 0 0; }
+.date-history summary { cursor:pointer; color:#a80f24; font-weight:700; padding:8px 0; }
+.date-history .tracking-list { margin-top:8px; }
