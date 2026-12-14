@@ -1123,7 +1123,13 @@ td {
 .metric-card .period-pair small { font-size:11px; line-height:1.4; font-weight:600; color:#555; text-transform:none; }
 .period-badge { display:inline-block; color:#a80f24; font-size:12px; font-weight:700; }
 #comparison-ranges { font-size:12px; line-height:1.6; }
-.center-group-row th { background:#171717; color:#fff; border-left:4px solid #d71920; padding:12px 14px; text-align:left; font-size:13px; letter-spacing:0.04em; }
+.center-group-row th { background:transparent; border:0; padding:16px 8px 8px; text-align:left; }
+.center-group-row:first-child th { padding-top:10px; }
+.center-group-label { display:inline-flex; align-items:center; padding:7px 12px; border:1px solid transparent; border-radius:6px; font-size:12px; font-weight:800; line-height:1.2; letter-spacing:0.04em; }
+.center-group-label--max { background:#171717; color:#fff; }
+.center-group-label--fxb { background:#d71920; color:#fff; }
+.center-group-label--corporate { background:#fff; color:#171717; border-color:#b9bec4; }
+.center-group-label--other { background:#f4f4f4; color:#171717; border-color:#d5d5d5; }
 .tracking-list > li.date-history { display:block; padding:12px 0 0; }
 .date-history summary { cursor:pointer; color:#a80f24; font-weight:700; padding:8px 0; }
 .date-history .tracking-list { margin-top:8px; }
