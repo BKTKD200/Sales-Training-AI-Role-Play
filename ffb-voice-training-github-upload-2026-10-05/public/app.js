@@ -361,7 +361,7 @@ function renderCenterComparison(rows, aggregateScore, brandByCenter) {
     groups.get(groups.has(group) ? group : 'Other').push(row);
   }
   return [...groups].filter(([,centers])=>centers.length).map(([group,centers])=>
-    `<tr class="center-group-row"><th colspan="9" scope="rowgroup">${escapeHtml(group)}</th></tr>`+
+    `<tr class="center-group-row"><th colspan="9" scope="rowgroup"><span class="center-group-label center-group-label--${group.toLowerCase()}">${escapeHtml(group)}</span></th></tr>`+
     centers.slice().sort((a,b)=>a.center.localeCompare(b.center)).map(row=>{
       const vs=row.period2.avgScore===null||aggregateScore===null?null:round(row.period2.avgScore-aggregateScore);
       return `<tr><td>${escapeHtml(row.center)}</td><td>${formatNumber(row.period1.callsCompleted)}</td><td>${formatScore(row.period1.avgScore)}</td><td>${formatNumber(row.period2.callsCompleted)}</td><td>${formatScore(row.period2.avgScore)}</td><td>${formatDelta(row.improvement)}</td><td>${formatDelta(vs)}</td><td>${formatPercent(row.period1.appointmentSecuredRate)}</td><td>${formatPercent(row.period2.appointmentSecuredRate)}</td></tr>`;
