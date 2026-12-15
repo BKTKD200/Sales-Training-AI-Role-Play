@@ -181,6 +181,7 @@ async function boot() {
     state.setup=setupFromForm();
   }
   updateSetupPreview();
+  configureDashboardDisclosure();
   els.practiceTabButton.disabled=false;
   els.dashboardTabButton.disabled=false;
   els.startButton.disabled=false;
@@ -266,6 +267,32 @@ function renderDashboardFilters(dashboard) {
   els.period1End.value = dashboard.filters.period1End;
   els.period2Start.value = dashboard.filters.period2Start;
   els.period2End.value = dashboard.filters.period2End;
+  renderAssignedIdentity();
+}
+
+function renderAssignedIdentity() {
+  const personal = state.user?.role === 'trainer';
+  const assignments = {
+    brand: state.config?.brandByCenter?.[state.user?.center] || '',
+    center: state.user?.center || '',
+    employeeName: state.user?.employeeName || '',
+  };
+  for (const [id, key] of [['brand','brand'],['center','center'],['employeeName','employeeName'],['dashboard-brands','brand'],['dashboard-centers','center'],['dashboard-employees','employeeName']]) {
+    const select = document.querySelector('#'+id);
+    const label = document.querySelector('#'+id+'-assignment');
+    if (!select || !label) continue;
+    select.hidden = personal;
+    label.hidden = !personal;
+    label.textContent = personal ? assignments[key] : '';
+  }
+}
+
+function configureDashboardDisclosure() {
+  const disclosure = document.querySelector('#dashboard-filter-disclosure');
+  const compact = window.matchMedia('(max-width: 860px)');
+  const update = () => { disclosure.open = !compact.matches; };
+  update();
+  compact.addEventListener('change', update);
 }
 
 function renderCenterOptions(selected = '') {
@@ -406,8 +433,8 @@ function renderDashboard(dashboard) {
   els.dailyCompletions.innerHTML=renderDateHistory(dashboard.tracking.dailyCompletions,item=>item.count,'No completed calls in either selected time frame.');
   els.difficultyMix.innerHTML=renderTrackingList(dashboard.tracking.difficultyMix,'No difficulty data yet.');
   els.scoreTrend.innerHTML=renderDateHistory(dashboard.tracking.scoreTrend,item=>formatScore(item.avgScore),'No scored calls in either selected time frame.');
-  els.commonOpportunities.innerHTML=renderCoachingOpportunities(dashboard.tracking.commonOpportunities,'No coaching themes yet.');
-  els.skillsPracticed.innerHTML=renderSkillPracticeList(dashboard.skillPractice?.skillsPracticed||[],'No focused skill drills yet.');
+  els.commonOpportunities.innerHTML=renderCoachingOpportunities(dashboard.tracking.commonOpportunities,'Complete a role-play to receive coaching and focused skill practice options.');
+  els.skillsPracticed.innerHTML=renderSkillPracticeList(dashboard.skillPractice?.skillsPracticed||[],'No focused skill drills yet. After a completed call, choose “Practice this skill” under a coaching opportunity to start a focused voice drill.');
   els.recentSkillPractices.innerHTML=renderRecentSkillPractices(dashboard.skillPractice?.recentPractices||[]);
 }
 
@@ -615,6 +642,7 @@ function renderEmployeeOptions() {
 
 function updateSetupPreview() {
   state.setup = setupFromForm();
+  renderAssignedIdentity();
   if (state.setup.employeeName && state.setup.center) {
     rememberSignedInSetup(state.setup);
     renderMeta(state.setup);

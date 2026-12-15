@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>FFB Voice Role-Play Training</title>
-    <link rel="stylesheet" href="/styles.css?v=20261214-v49" />
+    <link rel="stylesheet" href="/styles.css?v=20261215-v51" />
   <link rel="icon" type="image/png" href="/favicon.png?v=20261006"></head>
   <body>
     <main class="app">
@@ -48,16 +48,16 @@
 
           <label>
             Brand
-            <select id="brand" name="brand" required></select>
+            <select id="brand" name="brand" required></select><span id="brand-assignment" class="assignment-value" hidden></span>
           </label>
           <label>
             Center
-            <select id="center" name="center" required></select>
+            <select id="center" name="center" required></select><span id="center-assignment" class="assignment-value" hidden></span>
           </label>
 
           <label>
             Employee
-            <select id="employeeName" name="employeeName" required></select>
+            <select id="employeeName" name="employeeName" required></select><span id="employeeName-assignment" class="assignment-value" hidden></span>
           </label>
 
           <fieldset>
@@ -85,18 +85,21 @@
         </form>
 
         <form id="dashboard-filters" class="form app-view">
+          <details id="dashboard-filter-disclosure" open>
+            <summary>Filters and date ranges</summary>
+            <div class="dashboard-filter-content">
           <fieldset>
             <legend>Brand</legend>
-            <select id="dashboard-brands" aria-label="Dashboard brand"></select>
+            <select id="dashboard-brands" aria-label="Dashboard brand"></select><span id="dashboard-brands-assignment" class="assignment-value" hidden></span>
           </fieldset>
           <fieldset>
             <legend>Center</legend>
-            <select id="dashboard-centers" aria-label="Dashboard center"></select>
+            <select id="dashboard-centers" aria-label="Dashboard center"></select><span id="dashboard-centers-assignment" class="assignment-value" hidden></span>
           </fieldset>
 
           <fieldset>
             <legend>Staff</legend>
-            <select id="dashboard-employees" aria-label="Dashboard employee"></select>
+            <select id="dashboard-employees" aria-label="Dashboard employee"></select><span id="dashboard-employees-assignment" class="assignment-value" hidden></span>
           </fieldset>
 
           <fieldset>
@@ -128,6 +131,8 @@
           </fieldset>
 
           <button id="refresh-dashboard-button" type="button" class="primary">Refresh dashboard</button>
+            </div>
+          </details>
         </form>
       </section>
 
@@ -351,6 +356,6 @@
       </section>
     </div>
 
-    <script type="module" src="/app.js?v=20261214-v49"></script>
+    <script type="module" src="/app.js?v=20261215-v51"></script>
   </body>
 </html>
