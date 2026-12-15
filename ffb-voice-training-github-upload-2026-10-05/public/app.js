@@ -271,19 +271,14 @@ function renderDashboardFilters(dashboard) {
 }
 
 function renderAssignedIdentity() {
-  const personal = state.user?.role === 'trainer';
-  const assignments = {
-    brand: state.config?.brandByCenter?.[state.user?.center] || '',
-    center: state.user?.center || '',
-    employeeName: state.user?.employeeName || '',
-  };
-  for (const [id, key] of [['brand','brand'],['center','center'],['employeeName','employeeName'],['dashboard-brands','brand'],['dashboard-centers','center'],['dashboard-employees','employeeName']]) {
+  for (const id of ['brand','center','employeeName','dashboard-brands','dashboard-centers','dashboard-employees']) {
     const select = document.querySelector('#'+id);
     const label = document.querySelector('#'+id+'-assignment');
     if (!select || !label) continue;
-    select.hidden = personal;
-    label.hidden = !personal;
-    label.textContent = personal ? assignments[key] : '';
+    const fixed = select.disabled && Boolean(select.value);
+    select.hidden = fixed;
+    label.hidden = !fixed;
+    label.textContent = fixed ? select.value : '';
   }
 }
 
