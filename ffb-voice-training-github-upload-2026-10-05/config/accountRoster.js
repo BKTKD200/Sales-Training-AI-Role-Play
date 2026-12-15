@@ -24,3 +24,20 @@ export const rolloutAccounts = [
   {username:'SharlynWaterman',role:'manager',center:'Dubuque',employeeName:'Sharlyn Waterman',allowedCenters:['Dubuque']},
   {username:'RachelBaggot',role:'trainer',center:'Dubuque',employeeName:'Rachel Baggot'},
 ];
+
+// Current approved batch. Provisioning requires this explicit batch identifier.
+export const currentRollout = {
+  id: '2026-12-14',
+  accounts: [
+    {username:'RionSchulze',role:'manager',center:'C Street',employeeName:'Rion Schulze',allowedCenters:['C Street']},
+    {username:'MandiBitterman',role:'trainer',center:'C Street',employeeName:'Mandi Bitterman'},
+    {username:'JonnyLipford',role:'manager',center:'Edgewood',employeeName:'Jonny Lipford',allowedCenters:['Edgewood']},
+    {username:'ChrisNims',role:'trainer',center:'Edgewood',employeeName:'Chris Nims'},
+    {username:'NicoleCarpenter',role:'manager',center:'Grimes',employeeName:'Nicole Carpenter',allowedCenters:['Grimes']},
+    {username:'CristalBurkle',role:'trainer',center:'Grimes',employeeName:'Cristal Burkle'},
+    {username:'JeffForce',role:'manager',center:'Old Bridge',employeeName:'Jeff Force',allowedCenters:['Old Bridge']},
+    {username:'JoanneCavanagh',role:'trainer',center:'Old Bridge',employeeName:'Joanne Cavanagh'},
+    {username:'CarrieDyrness',role:'manager',center:'Cranford',employeeName:'Carrie Dyrness',allowedCenters:['Cranford']},
+    {username:'AlyssaMiller',role:'trainer',center:'Waukee',employeeName:'Alyssa Miller'},
+  ],
+};
