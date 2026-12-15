@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import {hashPassword,normalizeUsername,readBody,json} from './accountAuth.js';
-import {initialAccounts,rolloutAccounts} from './config/accountRoster.js';
+import {initialAccounts,rolloutAccounts,currentRollout} from './config/accountRoster.js';
 import {brandByCenter} from './config/appConfig.js';
 export async function handleAdmin(req,res,url,store,employeesByCenter) {
   if(!url.pathname.startsWith('/api/admin/'))return false;
@@ -13,7 +13,10 @@ export async function handleAdmin(req,res,url,store,employeesByCenter) {
       if(manager){json(res,403,{error:'Full administrator access required.'});return true;}
       const credentials=[];const skipped=[];const failed=[];const renamed=[];
       const rollout=url.pathname==='/api/admin/provision-rollout';
-      for(const {legacyUsername,...entry} of (rollout?rolloutAccounts:initialAccounts)){
+      const batch=rollout?(await readBody(req,8192)).batch:undefined;
+      if(batch&&batch!==currentRollout.id)throw new Error('Choose the approved rollout batch.');
+      const entries=rollout?(batch===currentRollout.id?currentRollout.accounts:rolloutAccounts):initialAccounts;
+      for(const {legacyUsername,...entry} of entries){
         const existing=await store.userByUsername(entry.username);
         if(existing){
           const assigned=[...(existing.allowedCenters||[])].sort().join('|');
