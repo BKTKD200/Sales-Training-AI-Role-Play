@@ -1133,3 +1133,15 @@ td {
 .tracking-list > li.date-history { display:block; padding:12px 0 0; }
 .date-history summary { cursor:pointer; color:#a80f24; font-weight:700; padding:8px 0; }
 .date-history .tracking-list { margin-top:8px; }
+
+/* Fixed personal assignments remain readable without inactive controls. */
+.assignment-value { display:block; padding:8px 0; color:#fff; font-size:1rem; font-weight:700; line-height:1.4; overflow-wrap:anywhere; }
+#dashboard-filter-disclosure { min-width:0; }
+#dashboard-filter-disclosure > summary { display:none; }
+.dashboard-filter-content { display:grid; gap:20px; padding-top:4px; }
+@media (max-width:860px) {
+  #dashboard-filter-disclosure { border:1px solid #555; border-radius:8px; padding:14px; }
+  #dashboard-filter-disclosure > summary { display:list-item; color:#fff; font-weight:700; cursor:pointer; }
+  #dashboard-filter-disclosure[open] > summary { margin-bottom:18px; }
+  .setup-panel h1 { font-size:28px; line-height:1.15; }
+}
