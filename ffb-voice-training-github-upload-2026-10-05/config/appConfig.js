@@ -12,6 +12,12 @@ export const centers = [
   "Woodbridge",
   "Eden Prairie",
   "Dubuque",
+  "C Street",
+  "Edgewood",
+  "Grimes",
+  "Old Bridge",
+  "Cranford",
+  "Waukee",
 ];
 
 export const employeesByCenter = {
@@ -28,6 +34,12 @@ export const employeesByCenter = {
   Woodbridge: [],
   "Eden Prairie": [],
   Dubuque: [],
+  "C Street": [],
+  Edgewood: [],
+  Grimes: [],
+  "Old Bridge": [],
+  Cranford: [],
+  Waukee: [],
 };
 
 export const brandByCenter = {
@@ -44,6 +56,12 @@ export const brandByCenter = {
   Woodbridge: "MAX",
   "Eden Prairie": "FXB",
   Dubuque: "FXB",
+  "C Street": "FXB",
+  Edgewood: "FXB",
+  Grimes: "FXB",
+  "Old Bridge": "MAX",
+  Cranford: "MAX",
+  Waukee: "FXB",
 };
 
 export const brands = {
