@@ -44,10 +44,10 @@ export const employeesByCenter = {
   "Old Bridge": [],
   Cranford: [],
   Waukee: [],
-  Columbus: [],
-  Peoria: [],
-  "East Peoria": [],
-  Papillion: [],
+  Columbus: ["Scott Beard"],
+  Peoria: ["Cathy Caldwell", "Colleen Kelley"],
+  "East Peoria": ["Cathy Caldwell", "Colleen Kelley"],
+  Papillion: ["Elvin Torress"],
 };
 
 export const brandByCenter = {

@@ -25,7 +25,7 @@ export const rolloutAccounts = [
   {username:'RachelBaggot',role:'trainer',center:'Dubuque',employeeName:'Rachel Baggot'},
 ];
 
-// Current approved batch. Provisioning requires this explicit batch identifier.
+// Approved December 14 batch, retained for repeat-safe historical provisioning.
 export const currentRollout = {
   id: '2026-12-14',
   accounts: [
@@ -40,4 +40,20 @@ export const currentRollout = {
     {username:'CarrieDyrness',role:'manager',center:'Cranford',employeeName:'Carrie Dyrness',allowedCenters:['Cranford']},
     {username:'AlyssaMiller',role:'trainer',center:'Waukee',employeeName:'Alyssa Miller'},
   ],
+};
+
+// Approved December 21 batch. Shared managers use one login for both centers.
+export const december21Rollout = {
+  id: '2026-12-21',
+  accounts: [
+    {username:'ScottBeard',role:'manager',center:'Columbus',employeeName:'Scott Beard',allowedCenters:['Columbus']},
+    {username:'CathyCaldwell',role:'manager',center:'Peoria',employeeName:'Cathy Caldwell',allowedCenters:['Peoria','East Peoria']},
+    {username:'ColleenKelley',role:'manager',center:'Peoria',employeeName:'Colleen Kelley',allowedCenters:['Peoria','East Peoria']},
+    {username:'ElvinTorress',role:'manager',center:'Papillion',employeeName:'Elvin Torress',allowedCenters:['Papillion']},
+  ],
+};
+
+export const approvedRolloutBatches = {
+  [currentRollout.id]: currentRollout.accounts,
+  [december21Rollout.id]: december21Rollout.accounts,
 };
