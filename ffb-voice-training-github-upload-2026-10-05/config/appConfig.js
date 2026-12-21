@@ -18,6 +18,10 @@ export const centers = [
   "Old Bridge",
   "Cranford",
   "Waukee",
+  "Columbus",
+  "Peoria",
+  "East Peoria",
+  "Papillion",
 ];
 
 export const employeesByCenter = {
@@ -40,6 +44,10 @@ export const employeesByCenter = {
   "Old Bridge": [],
   Cranford: [],
   Waukee: [],
+  Columbus: [],
+  Peoria: [],
+  "East Peoria": [],
+  Papillion: [],
 };
 
 export const brandByCenter = {
@@ -62,6 +70,10 @@ export const brandByCenter = {
   "Old Bridge": "MAX",
   Cranford: "MAX",
   Waukee: "FXB",
+  Columbus: "FXB",
+  Peoria: "FXB",
+  "East Peoria": "FXB",
+  Papillion: "FXB",
 };
 
 export const brands = {
