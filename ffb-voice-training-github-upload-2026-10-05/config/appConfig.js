@@ -47,7 +47,7 @@ export const employeesByCenter = {
   Columbus: ["Scott Beard"],
   Peoria: ["Cathy Caldwell", "Colleen Kelley"],
   "East Peoria": ["Cathy Caldwell", "Colleen Kelley"],
-  Papillion: ["Elvin Torress"],
+  Papillion: ["Elvin Torres"],
 };
 
 export const brandByCenter = {
