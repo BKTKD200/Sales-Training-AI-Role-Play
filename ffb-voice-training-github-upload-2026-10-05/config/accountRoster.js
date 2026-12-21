@@ -49,7 +49,7 @@ export const december21Rollout = {
     {username:'ScottBeard',role:'manager',center:'Columbus',employeeName:'Scott Beard',allowedCenters:['Columbus']},
     {username:'CathyCaldwell',role:'manager',center:'Peoria',employeeName:'Cathy Caldwell',allowedCenters:['Peoria','East Peoria']},
     {username:'ColleenKelley',role:'manager',center:'Peoria',employeeName:'Colleen Kelley',allowedCenters:['Peoria','East Peoria']},
-    {username:'ElvinTorress',role:'manager',center:'Papillion',employeeName:'Elvin Torress',allowedCenters:['Papillion']},
+    {username:'ElvinTorres',role:'manager',center:'Papillion',employeeName:'Elvin Torres',allowedCenters:['Papillion']},
   ],
 };
 
